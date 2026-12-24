@@ -30,11 +30,16 @@ const LAYERS: { key: 'showHebrew' | 'showTranslit' | 'showEnglish'; short: strin
 
 export function SettingsDrawer({ settings, onUpdate, onToggleLayer, onClose }: SettingsDrawerProps) {
   useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') onClose();
     }
     document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, [onClose]);
 
   const activeCount = LAYERS.filter((l) => settings[l.key]).length;

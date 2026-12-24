@@ -32,6 +32,15 @@ export function TopBar({
   const activePrayer = PRAYER_OPTIONS.find((p) => p.id === settings.prayer) ?? PRAYER_OPTIONS[0];
 
   useEffect(() => {
+    if (!nusachOpen && !prayerOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [nusachOpen, prayerOpen]);
+
+  useEffect(() => {
     function handleOutside(e: MouseEvent) {
       if (nusachRef.current && !nusachRef.current.contains(e.target as Node)) {
         setNusachOpen(false);
