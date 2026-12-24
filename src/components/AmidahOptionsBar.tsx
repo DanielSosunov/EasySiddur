@@ -27,7 +27,7 @@ export function AmidahOptionsBar({
   onChangeSeason,
   onChangeSpecialDay,
 }: AmidahOptionsBarProps) {
-  if (!prayer.supportsSeasons && !prayer.showJumpNav) return null;
+  if (!prayer.supportsSeasons) return null;
 
   return (
     <div className="no-print mb-7 rounded-2xl border border-parchment-200 dark:border-white/10 bg-white/85 dark:bg-[#1C1A17] p-3.5 sm:p-4 shadow-sm space-y-3.5">
@@ -80,22 +80,6 @@ export function AmidahOptionsBar({
         </div>
       )}
 
-      {prayer.showJumpNav && (
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 -mb-1">
-          <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-ink-500 dark:text-white/45 pr-1">
-            Jump:
-          </span>
-          {prayer.sections.map((section) => (
-            <a
-              key={section.id}
-              href={`#sec-${section.id}`}
-              className="shrink-0 rounded-full border border-parchment-200 dark:border-white/10 bg-parchment-50 dark:bg-white/5 hover:border-brass-500/50 hover:text-brass-600 dark:hover:text-[#E2B869] px-2.5 py-1 text-[11px] font-medium text-ink-700 dark:text-white/75 transition-colors"
-            >
-              {section.shortLabel ?? section.titleEn}
-            </a>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

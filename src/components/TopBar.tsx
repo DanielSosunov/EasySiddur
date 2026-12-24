@@ -25,8 +25,6 @@ export function TopBar({
 }: TopBarProps) {
   const [nusachOpen, setNusachOpen] = useState(false);
   const [prayerOpen, setPrayerOpen] = useState(false);
-  const nusachRef = useRef<HTMLDivElement>(null);
-  const prayerRef = useRef<HTMLDivElement>(null);
 
   const activeNusach = NUSACH_OPTIONS.find((n) => n.id === settings.nusach) ?? NUSACH_OPTIONS[0];
   const activePrayer = PRAYER_OPTIONS.find((p) => p.id === settings.prayer) ?? PRAYER_OPTIONS[0];
@@ -40,19 +38,6 @@ export function TopBar({
     };
   }, [nusachOpen, prayerOpen]);
 
-  useEffect(() => {
-    function handleOutside(e: MouseEvent) {
-      if (nusachRef.current && !nusachRef.current.contains(e.target as Node)) {
-        setNusachOpen(false);
-      }
-      if (prayerRef.current && !prayerRef.current.contains(e.target as Node)) {
-        setPrayerOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
-  }, []);
-
   return (
     <header className="no-print border-b border-parchment-200 dark:border-white/10 bg-parchment-50/95 dark:bg-[#141311]/95 backdrop-blur-md">
       <div className="mx-auto max-w-4xl px-4 py-3 flex items-center justify-between gap-2">
@@ -62,7 +47,7 @@ export function TopBar({
             <BookOpen className="h-4 w-4" strokeWidth={1.9} />
           </div>
 
-          <div className="relative min-w-0" ref={nusachRef}>
+          <div className="relative min-w-0">
             <button
               type="button"
               onClick={() => {
@@ -159,7 +144,7 @@ export function TopBar({
         </div>
 
         {/* Prayer Dropdown Selector */}
-        <div className="relative min-w-0" ref={prayerRef}>
+        <div className="relative min-w-0">
           <button
             type="button"
             onClick={() => {
