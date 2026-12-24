@@ -346,7 +346,12 @@ export function PrayerReader({
             </div>
             <button
               type="button"
-              onClick={() => setPeekWord(null)}
+              onMouseDown={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                setPeekWord(null);
+              }}
               className="h-8 w-8 shrink-0 rounded-lg flex items-center justify-center text-ink-500 hover:bg-parchment-100 dark:hover:bg-white/10"
               aria-label="Close word details"
             >
