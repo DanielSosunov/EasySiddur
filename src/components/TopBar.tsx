@@ -1,5 +1,5 @@
 import { BookOpen, ChevronDown, Moon, Printer, SlidersHorizontal, Sun, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { NUSACH_OPTIONS, PRAYER_OPTIONS } from '../data/edot-hamizrach/aleinu';
 import type { NusachId, PrayerId, ReaderSettings } from '../types/prayer';
