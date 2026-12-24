@@ -297,8 +297,8 @@ export function TopBar({
             type="button"
             onClick={() => onChangeView('pray')}
             className="h-9 w-9 shrink-0 rounded-xl bg-ink-900 dark:bg-brass-500 text-parchment-50 flex items-center justify-center shadow-sm hover:opacity-90 transition-opacity"
-            aria-label="Siddur Learner Home"
-            title="Siddur Learner"
+            aria-label="Easy Siddur Home"
+            title="Easy Siddur"
           >
             <BookOpen className="h-4 w-4" strokeWidth={1.9} />
           </button>
@@ -325,7 +325,7 @@ export function TopBar({
                     <BookOpen className="h-4 w-4" strokeWidth={1.9} />
                   </div>
                   <span className="text-sm font-semibold text-ink-900 dark:text-[#F1ECE2]">
-                    Siddur Learner
+                    Easy Siddur
                   </span>
                 </div>
                 <button
