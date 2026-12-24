@@ -17,7 +17,7 @@ const DEFAULT_SETTINGS: ReaderSettings = {
   showEnglish: true,
   showNikud: true,
   showCues: true,
-  displayMode: 'sentence',
+  displayMode: 'vocab',
   translitStyle: 'beginner',
   hebrewFont: 'frank',
   textScale: 'md',
