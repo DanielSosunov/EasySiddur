@@ -1,0 +1,60 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-parchment-50 text-ink-900 font-sans transition-colors duration-200;
+  }
+
+  .dark body {
+    @apply bg-[#141311] text-[#F1ECE2];
+  }
+}
+
+/* Keep Hebrew vowels/nikud from clipping or crowding across browsers & mobile */
+.hebrew-text {
+  direction: rtl;
+  unicode-bidi: isolate;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: 'mark' 1, 'mkmk' 1, 'kern' 1;
+}
+
+.ltr-text {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* Clean Shabbat-ready print layout */
+@media print {
+  @page {
+    margin: 0.6in;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-container {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .print-segment {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    border-color: #d4d4d4 !important;
+  }
+}

@@ -1,0 +1,198 @@
+import { BookOpen, ChevronDown, Moon, Printer, SlidersHorizontal, Sun } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { NUSACH_OPTIONS, PRAYER_OPTIONS } from '../data/edot-hamizrach/aleinu';
+import type { NusachId, PrayerId, ReaderSettings } from '../types/prayer';
+
+interface TopBarProps {
+  settings: ReaderSettings;
+  settingsOpen: boolean;
+  onToggleSettings: () => void;
+  onChangeNusach: (nusach: NusachId) => void;
+  onChangePrayer: (prayer: PrayerId) => void;
+  onToggleDark: () => void;
+  onPrint: () => void;
+}
+
+export function TopBar({
+  settings,
+  settingsOpen,
+  onToggleSettings,
+  onChangeNusach,
+  onChangePrayer,
+  onToggleDark,
+  onPrint,
+}: TopBarProps) {
+  const [nusachOpen, setNusachOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  const activeNusach = NUSACH_OPTIONS.find((n) => n.id === settings.nusach) ?? NUSACH_OPTIONS[0];
+
+  useEffect(() => {
+    function handleOutside(e: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setNusachOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  return (
+    <header className="no-print border-b border-parchment-200 dark:border-white/10 bg-parchment-50/95 dark:bg-[#141311]/95 backdrop-blur-md">
+      <div className="mx-auto max-w-4xl px-4 py-3 flex items-center justify-between gap-2">
+        {/* Brand + Nusach switcher */}
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="h-9 w-9 shrink-0 rounded-xl bg-ink-900 dark:bg-brass-500 text-parchment-50 flex items-center justify-center shadow-sm">
+            <BookOpen className="h-4 w-4" strokeWidth={1.9} />
+          </div>
+
+          <div className="relative min-w-0" ref={dropdownRef}>
+            <button
+              type="button"
+              onClick={() => setNusachOpen((o) => !o)}
+              className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-left hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+              aria-expanded={nusachOpen}
+              aria-label="Select nusach"
+            >
+              <div className="min-w-0">
+                <div className="text-[11px] uppercase tracking-wider font-medium text-brass-600 dark:text-brass-500 leading-none">
+                  Nusach
+                </div>
+                <div className="flex items-center gap-1.5 text-sm font-semibold text-ink-900 dark:text-[#F1ECE2] truncate">
+                  <span>{activeNusach.label}</span>
+                  <ChevronDown className="h-3.5 w-3.5 opacity-60 shrink-0" />
+                </div>
+              </div>
+            </button>
+
+            {nusachOpen && (
+              <div className="absolute left-0 mt-2 w-72 rounded-xl border border-parchment-200 dark:border-white/10 bg-white dark:bg-[#1E1C19] shadow-xl p-1.5 z-50">
+                {NUSACH_OPTIONS.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    disabled={!option.available}
+                    onClick={() => {
+                      if (option.available) {
+                        onChangeNusach(option.id);
+                        setNusachOpen(false);
+                      }
+                    }}
+                    className={`w-full text-left rounded-lg px-3 py-2.5 transition-colors flex items-start justify-between gap-2 ${
+                      option.id === settings.nusach
+                        ? 'bg-parchment-100 dark:bg-white/10'
+                        : option.available
+                          ? 'hover:bg-parchment-50 dark:hover:bg-white/5'
+                          : 'opacity-55 cursor-not-allowed'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-ink-900 dark:text-[#F1ECE2]">
+                          {option.label}
+                        </span>
+                        <span className="hebrew-text font-he-frank text-sm text-ink-500 dark:text-white/60">
+                          {option.hebrewLabel}
+                        </span>
+                      </div>
+                      <p className="text-xs text-ink-500 dark:text-white/55 mt-0.5 leading-snug">
+                        {option.description}
+                      </p>
+                    </div>
+                    {!option.available && (
+                      <span className="shrink-0 rounded-full bg-parchment-200/80 dark:bg-white/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-ink-700 dark:text-white/70">
+                        Soon
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Desktop Prayer Selector */}
+        <nav className="hidden md:flex items-center gap-0.5 rounded-xl bg-parchment-100 dark:bg-white/5 p-1 overflow-x-auto">
+          {PRAYER_OPTIONS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              disabled={!p.available}
+              onClick={() => p.available && onChangePrayer(p.id)}
+              className={`whitespace-nowrap px-2.5 py-1.5 rounded-lg text-xs lg:text-sm font-medium transition-all flex items-center gap-1.5 ${
+                p.id === settings.prayer
+                  ? 'bg-white dark:bg-[#2A2621] text-ink-900 dark:text-white shadow-sm'
+                  : p.available
+                    ? 'text-ink-700 dark:text-white/70 hover:text-ink-900'
+                    : 'text-ink-500/60 dark:text-white/35 cursor-not-allowed'
+              }`}
+            >
+              <span>{p.label}</span>
+              {!p.available && <span className="text-[10px] opacity-80">Soon</span>}
+            </button>
+          ))}
+        </nav>
+
+        {/* Actions */}
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={onPrint}
+            className="hidden sm:flex h-9 w-9 items-center justify-center rounded-lg text-ink-700 dark:text-white/75 hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+            title="Print-friendly study sheet"
+            aria-label="Print prayer"
+          >
+            <Printer className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleDark}
+            className="h-9 w-9 flex items-center justify-center rounded-lg text-ink-700 dark:text-white/75 hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+            title={settings.darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-label="Toggle color theme"
+          >
+            {settings.darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleSettings}
+            className={`h-9 px-3 flex items-center gap-1.5 rounded-lg text-sm font-medium transition-colors border ${
+              settingsOpen
+                ? 'bg-ink-900 text-white border-ink-900 dark:bg-brass-500 dark:border-brass-500'
+                : 'border-parchment-200 dark:border-white/15 text-ink-900 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
+            }`}
+            aria-expanded={settingsOpen}
+            aria-label="Reading settings"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Display</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile Prayer Selector Strip */}
+      <div className="md:hidden px-4 pb-2.5 flex items-center gap-1.5 overflow-x-auto">
+        {PRAYER_OPTIONS.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            disabled={!p.available}
+            onClick={() => p.available && onChangePrayer(p.id)}
+            className={`shrink-0 px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
+              p.id === settings.prayer
+                ? 'bg-ink-900 text-white border-ink-900 dark:bg-brass-500 dark:border-brass-500'
+                : p.available
+                  ? 'border-parchment-200 dark:border-white/15 text-ink-700 dark:text-white/75 hover:bg-parchment-100 dark:hover:bg-white/10'
+                  : 'border-parchment-200 dark:border-white/15 text-ink-500 dark:text-white/40 cursor-not-allowed'
+            }`}
+          >
+            {p.label}
+            {!p.available ? ' · Soon' : ''}
+          </button>
+        ))}
+      </div>
+    </header>
+  );
+}
