@@ -78,7 +78,7 @@ export function TopBar({
     <header className="no-print border-b border-parchment-200 dark:border-white/10 bg-parchment-50/95 dark:bg-[#141311]/95 backdrop-blur-md">
       <div
         ref={headerRef}
-        className="mx-auto max-w-4xl px-4 py-3 flex items-center justify-between gap-2"
+        className="mx-auto max-w-4xl px-4 py-3 flex items-center justify-between gap-2.5 sm:gap-3"
       >
         {/* Brand + Nusach switcher */}
         <div className="flex items-center gap-2.5 min-w-0">
@@ -93,7 +93,7 @@ export function TopBar({
                 setNusachOpen((o) => !o);
                 setPrayerOpen(false);
               }}
-              className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-left hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+              className="max-w-full flex items-center gap-1.5 rounded-lg px-2 py-1 text-left hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
               aria-expanded={nusachOpen}
               aria-label="Select nusach"
             >
@@ -196,7 +196,7 @@ export function TopBar({
               setPrayerOpen((o) => !o);
               setNusachOpen(false);
             }}
-            className="flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-left hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors border border-parchment-200/80 dark:border-white/10"
+            className="max-w-full flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-left hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors border border-parchment-200/80 dark:border-white/10"
             aria-expanded={prayerOpen}
             aria-label="Select prayer"
           >
