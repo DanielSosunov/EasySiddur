@@ -1,5 +1,4 @@
-import { Info, Sparkles, X } from 'lucide-react';
-import { useState } from 'react';
+import { Info, Sparkles } from 'lucide-react';
 import type {
   HebrewFont,
   Prayer,
@@ -7,7 +6,6 @@ import type {
   SeasonOption,
   SpecialDay,
   TextScale,
-  WordToken,
 } from '../types/prayer';
 import { isConditionActive } from '../utils/conditions';
 import { formatHebrew } from '../utils/hebrew';
@@ -61,8 +59,6 @@ export function PrayerReader({
   onChangeSeason,
   onChangeSpecialDay,
 }: PrayerReaderProps) {
-  const [peekWord, setPeekWord] = useState<WordToken | null>(null);
-
   const fontClass = FONT_CLASS[settings.hebrewFont];
   const heSize = HEBREW_SIZE[settings.textScale];
   const vocabHeSize = VOCAB_HEBREW_SIZE[settings.textScale];
@@ -208,14 +204,7 @@ export function PrayerReader({
                           >
                             {segment.words.map((word, idx) => (
                               <span key={`${segment.id}-w-${idx}`}>
-                                <button
-                                  type="button"
-                                  onClick={() => setPeekWord(word)}
-                                  className="inline rounded-md px-0.5 -mx-0.5 transition-colors hover:bg-brass-500/15 focus:outline-none focus:ring-1 focus:ring-brass-500/40"
-                                  title="Tap for pronunciation & meaning"
-                                >
-                                  {formatHebrew(word.he, settings.showNikud)}
-                                </button>
+                                {formatHebrew(word.he, settings.showNikud)}
                                 {idx < segment.words.length - 1 ? ' ' : ''}
                               </span>
                             ))}
@@ -246,11 +235,9 @@ export function PrayerReader({
                       <div className="space-y-3">
                         <div className="flex flex-wrap gap-x-2.5 gap-y-3.5" dir="rtl">
                           {segment.words.map((word, idx) => (
-                            <button
+                            <div
                               key={`${segment.id}-vw-${idx}`}
-                              type="button"
-                              onClick={() => setPeekWord(word)}
-                              className="group flex flex-col items-center text-center rounded-xl border border-parchment-200/90 dark:border-white/10 bg-white/80 dark:bg-white/[0.04] hover:border-brass-500/50 hover:bg-white dark:hover:bg-white/[0.08] px-3 py-2 min-w-[4.25rem] transition-all shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+                              className="flex flex-col items-center text-center rounded-xl border border-parchment-200/90 dark:border-white/10 bg-white/80 dark:bg-white/[0.04] px-3 py-2 min-w-[4.25rem] shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
                             >
                               {settings.showHebrew && (
                                 <span
@@ -285,7 +272,7 @@ export function PrayerReader({
                                   title={word.note}
                                 />
                               )}
-                            </button>
+                            </div>
                           ))}
                         </div>
 
@@ -318,48 +305,6 @@ export function PrayerReader({
       <footer className="mt-14 pt-6 border-t border-parchment-200 dark:border-white/10 text-xs text-ink-500 dark:text-white/45 leading-relaxed">
         {prayer.attribution}
       </footer>
-
-      {/* Tap-to-Peek Word Card */}
-      {peekWord && (
-        <div className="no-print fixed bottom-4 inset-x-4 z-40 flex justify-center pointer-events-none">
-          <div className="pointer-events-auto w-full max-w-md rounded-2xl border border-parchment-200 dark:border-white/15 bg-white/95 dark:bg-[#221F1B]/95 backdrop-blur-md shadow-2xl p-4 flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-baseline gap-3">
-                <span
-                  className={`hebrew-text ${fontClass} text-3xl text-ink-900 dark:text-[#F6F2EA] leading-normal`}
-                  lang="he"
-                >
-                  {formatHebrew(peekWord.he, true)}
-                </span>
-                <span className="ltr-text font-translit text-base font-bold tracking-[0.01em] text-brass-600 dark:text-[#E2B869]">
-                  {formatTranslit(peekWord.tr, settings.translitStyle)}
-                </span>
-              </div>
-              <p className="ltr-text text-sm text-ink-700 dark:text-white/85 mt-1">
-                {peekWord.en}
-              </p>
-              {peekWord.note && (
-                <p className="ltr-text text-xs text-brass-600 dark:text-[#E5C17B] mt-1.5 bg-brass-500/10 rounded-md px-2 py-1 inline-block">
-                  {peekWord.note}
-                </p>
-              )}
-            </div>
-            <button
-              type="button"
-              onMouseDown={(e) => e.stopPropagation()}
-              onTouchStart={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                setPeekWord(null);
-              }}
-              className="h-8 w-8 shrink-0 rounded-lg flex items-center justify-center text-ink-500 hover:bg-parchment-100 dark:hover:bg-white/10"
-              aria-label="Close word details"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      )}
     </main>
   );
 }
