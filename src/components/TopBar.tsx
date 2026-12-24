@@ -1,5 +1,5 @@
-import { BookOpen, ChevronDown, Moon, Printer, SlidersHorizontal, Sun, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { BookOpen, ChevronDown, SlidersHorizontal, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { NUSACH_OPTIONS, PRAYER_OPTIONS } from '../data/edot-hamizrach/aleinu';
 import type { NusachId, PrayerId, ReaderSettings } from '../types/prayer';
@@ -10,9 +10,10 @@ interface TopBarProps {
   onToggleSettings: () => void;
   onChangeNusach: (nusach: NusachId) => void;
   onChangePrayer: (prayer: PrayerId) => void;
-  onToggleDark: () => void;
-  onPrint: () => void;
 }
+
+const DEFAULT_LABEL_FONT_PX = 14;
+const MIN_LABEL_FONT_PX = 10;
 
 export function TopBar({
   settings,
@@ -20,14 +21,49 @@ export function TopBar({
   onToggleSettings,
   onChangeNusach,
   onChangePrayer,
-  onToggleDark,
-  onPrint,
 }: TopBarProps) {
   const [nusachOpen, setNusachOpen] = useState(false);
   const [prayerOpen, setPrayerOpen] = useState(false);
+  const [labelFontPx, setLabelFontPx] = useState(DEFAULT_LABEL_FONT_PX);
+
+  const headerRef = useRef<HTMLDivElement>(null);
+  const nusachLabelRef = useRef<HTMLSpanElement>(null);
+  const prayerLabelRef = useRef<HTMLSpanElement>(null);
 
   const activeNusach = NUSACH_OPTIONS.find((n) => n.id === settings.nusach) ?? NUSACH_OPTIONS[0];
   const activePrayer = PRAYER_OPTIONS.find((p) => p.id === settings.prayer) ?? PRAYER_OPTIONS[0];
+
+  useLayoutEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+
+    const fitLabels = () => {
+      const nusachEl = nusachLabelRef.current;
+      const prayerEl = prayerLabelRef.current;
+      if (!nusachEl || !prayerEl) return;
+
+      let size = DEFAULT_LABEL_FONT_PX;
+      nusachEl.style.fontSize = `${size}px`;
+      prayerEl.style.fontSize = `${size}px`;
+
+      while (
+        size > MIN_LABEL_FONT_PX &&
+        (nusachEl.scrollWidth > nusachEl.clientWidth || prayerEl.scrollWidth > prayerEl.clientWidth)
+      ) {
+        size -= 1;
+        nusachEl.style.fontSize = `${size}px`;
+        prayerEl.style.fontSize = `${size}px`;
+      }
+
+      setLabelFontPx(size);
+    };
+
+    fitLabels();
+
+    const observer = new ResizeObserver(fitLabels);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, [activeNusach.label, activePrayer.label]);
 
   useEffect(() => {
     if (!nusachOpen && !prayerOpen) return;
@@ -40,7 +76,10 @@ export function TopBar({
 
   return (
     <header className="no-print border-b border-parchment-200 dark:border-white/10 bg-parchment-50/95 dark:bg-[#141311]/95 backdrop-blur-md">
-      <div className="mx-auto max-w-4xl px-4 py-3 flex items-center justify-between gap-2">
+      <div
+        ref={headerRef}
+        className="mx-auto max-w-4xl px-4 py-3 flex items-center justify-between gap-2"
+      >
         {/* Brand + Nusach switcher */}
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="h-9 w-9 shrink-0 rounded-xl bg-ink-900 dark:bg-brass-500 text-parchment-50 flex items-center justify-center shadow-sm">
@@ -62,8 +101,14 @@ export function TopBar({
                 <div className="text-[11px] uppercase tracking-wider font-medium text-brass-600 dark:text-brass-500 leading-none">
                   Nusach
                 </div>
-                <div className="flex items-center gap-1.5 text-sm font-semibold text-ink-900 dark:text-[#F1ECE2] truncate">
-                  <span>{activeNusach.label}</span>
+                <div className="flex items-center gap-1.5 font-semibold text-ink-900 dark:text-[#F1ECE2] min-w-0">
+                  <span
+                    ref={nusachLabelRef}
+                    style={{ fontSize: `${labelFontPx}px` }}
+                    className="truncate"
+                  >
+                    {activeNusach.label}
+                  </span>
                   <ChevronDown className="h-3.5 w-3.5 opacity-60 shrink-0" />
                 </div>
               </div>
@@ -159,8 +204,14 @@ export function TopBar({
               <div className="text-[11px] uppercase tracking-wider font-medium text-brass-600 dark:text-brass-500 leading-none">
                 Prayer
               </div>
-              <div className="flex items-center gap-1.5 text-sm font-semibold text-ink-900 dark:text-[#F1ECE2] truncate">
-                <span>{activePrayer.label}</span>
+              <div className="flex items-center gap-1.5 font-semibold text-ink-900 dark:text-[#F1ECE2] min-w-0">
+                <span
+                  ref={prayerLabelRef}
+                  style={{ fontSize: `${labelFontPx}px` }}
+                  className="truncate"
+                >
+                  {activePrayer.label}
+                </span>
                 <ChevronDown className="h-3.5 w-3.5 opacity-60 shrink-0" />
               </div>
             </div>
@@ -229,26 +280,6 @@ export function TopBar({
         <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
-            onClick={onPrint}
-            className="hidden sm:flex h-9 w-9 items-center justify-center rounded-lg text-ink-700 dark:text-white/75 hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
-            title="Print-friendly study sheet"
-            aria-label="Print prayer"
-          >
-            <Printer className="h-4 w-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleDark}
-            className="h-9 w-9 flex items-center justify-center rounded-lg text-ink-700 dark:text-white/75 hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
-            title={settings.darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-            aria-label="Toggle color theme"
-          >
-            {settings.darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
-
-          <button
-            type="button"
             onClick={onToggleSettings}
             className={`h-9 px-3 flex items-center gap-1.5 rounded-lg text-sm font-medium transition-colors border ${
               settingsOpen
@@ -256,10 +287,10 @@ export function TopBar({
                 : 'border-parchment-200 dark:border-white/15 text-ink-900 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
             }`}
             aria-expanded={settingsOpen}
-            aria-label="Reading settings"
+            aria-label="Settings"
           >
             <SlidersHorizontal className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Display</span>
+            <span className="hidden sm:inline">Settings</span>
           </button>
         </div>
       </div>

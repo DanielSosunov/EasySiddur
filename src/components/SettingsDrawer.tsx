@@ -1,4 +1,4 @@
-import { AlignRight, LayoutGrid, X } from 'lucide-react';
+import { AlignRight, LayoutGrid, Moon, Printer, Sun, X } from 'lucide-react';
 import { useEffect } from 'react';
 import type { HebrewFont, ReaderSettings, TextScale, TranslitStyle } from '../types/prayer';
 
@@ -6,6 +6,8 @@ interface SettingsDrawerProps {
   settings: ReaderSettings;
   onUpdate: (patch: Partial<ReaderSettings>) => void;
   onToggleLayer: (layer: 'showHebrew' | 'showTranslit' | 'showEnglish') => void;
+  onToggleDark: () => void;
+  onPrint: () => void;
   onClose: () => void;
 }
 
@@ -28,7 +30,14 @@ const LAYERS: { key: 'showHebrew' | 'showTranslit' | 'showEnglish'; short: strin
   { key: 'showEnglish', short: 'EN', label: 'English' },
 ];
 
-export function SettingsDrawer({ settings, onUpdate, onToggleLayer, onClose }: SettingsDrawerProps) {
+export function SettingsDrawer({
+  settings,
+  onUpdate,
+  onToggleLayer,
+  onToggleDark,
+  onPrint,
+  onClose,
+}: SettingsDrawerProps) {
   useEffect(() => {
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -50,7 +59,7 @@ export function SettingsDrawer({ settings, onUpdate, onToggleLayer, onClose }: S
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="Display & Reading Settings"
+      aria-label="Settings"
     >
       <div
         className="w-full max-w-2xl max-h-[75dvh] flex flex-col rounded-2xl border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] shadow-2xl"
@@ -59,7 +68,7 @@ export function SettingsDrawer({ settings, onUpdate, onToggleLayer, onClose }: S
         {/* Modal Header */}
         <div className="shrink-0 flex items-center justify-between px-5 py-3 border-b border-parchment-200 dark:border-white/10">
           <h2 className="text-sm font-semibold text-ink-900 dark:text-[#F1ECE2]">
-            Display &amp; Reading Settings
+            Settings
           </h2>
           <button
             type="button"
@@ -288,6 +297,34 @@ export function SettingsDrawer({ settings, onUpdate, onToggleLayer, onClose }: S
                 className="h-4 w-4 accent-[#A67C32]"
               />
             </label>
+          </div>
+
+          {/* Appearance & Print */}
+          <div className="sm:col-span-2">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-white/50 mb-2">
+              Appearance &amp; Print
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={onToggleDark}
+                className="flex items-center justify-center gap-2 rounded-lg border border-parchment-200 dark:border-white/15 px-3 py-2 text-xs font-semibold text-ink-900 dark:text-[#F1ECE2] hover:bg-parchment-50 dark:hover:bg-white/5 transition-colors"
+              >
+                {settings.darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                <span>{settings.darkMode ? 'Light Mode' : 'Dark Mode'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onPrint();
+                }}
+                className="flex items-center justify-center gap-2 rounded-lg border border-parchment-200 dark:border-white/15 px-3 py-2 text-xs font-semibold text-ink-900 dark:text-[#F1ECE2] hover:bg-parchment-50 dark:hover:bg-white/5 transition-colors"
+              >
+                <Printer className="h-4 w-4" />
+                <span>Print Study Sheet</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>

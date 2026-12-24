@@ -59,8 +59,6 @@ export default function App() {
           onToggleSettings={() => setSettingsOpen((o) => !o)}
           onChangeNusach={(nusach) => updateSettings({ nusach })}
           onChangePrayer={(prayer) => updateSettings({ prayer })}
-          onToggleDark={() => updateSettings({ darkMode: !settings.darkMode })}
-          onPrint={() => window.print()}
         />
       </div>
 
@@ -69,6 +67,8 @@ export default function App() {
           settings={settings}
           onUpdate={updateSettings}
           onToggleLayer={toggleLayer}
+          onToggleDark={() => updateSettings({ darkMode: !settings.darkMode })}
+          onPrint={() => window.print()}
           onClose={() => setSettingsOpen(false)}
         />
       )}
