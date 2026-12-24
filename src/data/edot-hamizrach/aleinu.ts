@@ -34,9 +34,9 @@ export const NUSACH_OPTIONS: NusachMeta[] = [
 export const PRAYER_OPTIONS: PrayerMeta[] = [
   { id: 'birkat-hatorah', label: 'Birkat HaTorah', hebrewLabel: 'בִּרְכוֹת הַתּוֹרָה', available: true },
   { id: 'shema', label: 'Shema', hebrewLabel: 'שְׁמַע', available: true },
-  { id: 'aleinu', label: 'Aleinu', hebrewLabel: 'עָלֵינוּ', available: true },
   { id: 'ashrei', label: 'Ashrei', hebrewLabel: 'אַשְׁרֵי', available: true },
   { id: 'amidah', label: 'Amidah', hebrewLabel: 'עֲמִידָה', available: true },
+  { id: 'aleinu', label: 'Aleinu', hebrewLabel: 'עָלֵינוּ', available: true },
 ];
 
 export const ALEINU_EDOT_HAMIZRACH: Prayer = {

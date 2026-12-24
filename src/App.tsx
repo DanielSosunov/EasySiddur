@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { ControlsBar } from './components/ControlsBar';
 import { PrayerReader } from './components/PrayerReader';
 import { SettingsDrawer } from './components/SettingsDrawer';
 import { TopBar } from './components/TopBar';
@@ -63,21 +62,16 @@ export default function App() {
           onToggleDark={() => updateSettings({ darkMode: !settings.darkMode })}
           onPrint={() => window.print()}
         />
-
-        <ControlsBar
-          settings={settings}
-          onToggleLayer={toggleLayer}
-          onToggleNikud={() => updateSettings({ showNikud: !settings.showNikud })}
-          onToggleTranslitStyle={() =>
-            updateSettings({
-              translitStyle: settings.translitStyle === 'beginner' ? 'advanced' : 'beginner',
-            })
-          }
-          onChangeMode={(displayMode) => updateSettings({ displayMode })}
-        />
-
-        {settingsOpen && <SettingsDrawer settings={settings} onUpdate={updateSettings} />}
       </div>
+
+      {settingsOpen && (
+        <SettingsDrawer
+          settings={settings}
+          onUpdate={updateSettings}
+          onToggleLayer={toggleLayer}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
 
       <PrayerReader
         key={`${settings.nusach}-${settings.prayer}`}

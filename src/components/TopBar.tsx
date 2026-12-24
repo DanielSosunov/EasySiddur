@@ -23,14 +23,20 @@ export function TopBar({
   onPrint,
 }: TopBarProps) {
   const [nusachOpen, setNusachOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
+  const [prayerOpen, setPrayerOpen] = useState(false);
+  const nusachRef = useRef<HTMLDivElement>(null);
+  const prayerRef = useRef<HTMLDivElement>(null);
 
   const activeNusach = NUSACH_OPTIONS.find((n) => n.id === settings.nusach) ?? NUSACH_OPTIONS[0];
+  const activePrayer = PRAYER_OPTIONS.find((p) => p.id === settings.prayer) ?? PRAYER_OPTIONS[0];
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+      if (nusachRef.current && !nusachRef.current.contains(e.target as Node)) {
         setNusachOpen(false);
+      }
+      if (prayerRef.current && !prayerRef.current.contains(e.target as Node)) {
+        setPrayerOpen(false);
       }
     }
     document.addEventListener('mousedown', handleOutside);
@@ -46,10 +52,13 @@ export function TopBar({
             <BookOpen className="h-4 w-4" strokeWidth={1.9} />
           </div>
 
-          <div className="relative min-w-0" ref={dropdownRef}>
+          <div className="relative min-w-0" ref={nusachRef}>
             <button
               type="button"
-              onClick={() => setNusachOpen((o) => !o)}
+              onClick={() => {
+                setNusachOpen((o) => !o);
+                setPrayerOpen(false);
+              }}
               className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-left hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
               aria-expanded={nusachOpen}
               aria-label="Select nusach"
@@ -111,27 +120,59 @@ export function TopBar({
           </div>
         </div>
 
-        {/* Desktop Prayer Selector */}
-        <nav className="hidden md:flex items-center gap-0.5 rounded-xl bg-parchment-100 dark:bg-white/5 p-1 overflow-x-auto">
-          {PRAYER_OPTIONS.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              disabled={!p.available}
-              onClick={() => p.available && onChangePrayer(p.id)}
-              className={`whitespace-nowrap px-2.5 py-1.5 rounded-lg text-xs lg:text-sm font-medium transition-all flex items-center gap-1.5 ${
-                p.id === settings.prayer
-                  ? 'bg-white dark:bg-[#2A2621] text-ink-900 dark:text-white shadow-sm'
-                  : p.available
-                    ? 'text-ink-700 dark:text-white/70 hover:text-ink-900'
-                    : 'text-ink-500/60 dark:text-white/35 cursor-not-allowed'
-              }`}
-            >
-              <span>{p.label}</span>
-              {!p.available && <span className="text-[10px] opacity-80">Soon</span>}
-            </button>
-          ))}
-        </nav>
+        {/* Prayer Dropdown Selector */}
+        <div className="relative min-w-0" ref={prayerRef}>
+          <button
+            type="button"
+            onClick={() => {
+              setPrayerOpen((o) => !o);
+              setNusachOpen(false);
+            }}
+            className="flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-left hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors border border-parchment-200/80 dark:border-white/10"
+            aria-expanded={prayerOpen}
+            aria-label="Select prayer"
+          >
+            <div className="min-w-0">
+              <div className="text-[11px] uppercase tracking-wider font-medium text-brass-600 dark:text-brass-500 leading-none">
+                Prayer
+              </div>
+              <div className="flex items-center gap-1.5 text-sm font-semibold text-ink-900 dark:text-[#F1ECE2] truncate">
+                <span>{activePrayer.label}</span>
+                <ChevronDown className="h-3.5 w-3.5 opacity-60 shrink-0" />
+              </div>
+            </div>
+          </button>
+
+          {prayerOpen && (
+            <div className="absolute left-0 sm:left-1/2 sm:-translate-x-1/2 mt-2 w-64 rounded-xl border border-parchment-200 dark:border-white/10 bg-white dark:bg-[#1E1C19] shadow-xl p-1.5 z-50">
+              {PRAYER_OPTIONS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  disabled={!p.available}
+                  onClick={() => {
+                    if (p.available) {
+                      onChangePrayer(p.id);
+                      setPrayerOpen(false);
+                    }
+                  }}
+                  className={`w-full text-left rounded-lg px-3 py-2 transition-colors flex items-center justify-between gap-2 ${
+                    p.id === settings.prayer
+                      ? 'bg-parchment-100 dark:bg-white/10 font-semibold'
+                      : p.available
+                        ? 'hover:bg-parchment-50 dark:hover:bg-white/5'
+                        : 'opacity-55 cursor-not-allowed'
+                  }`}
+                >
+                  <span className="text-sm text-ink-900 dark:text-[#F1ECE2]">{p.label}</span>
+                  <span className="hebrew-text font-he-frank text-sm text-ink-500 dark:text-white/60">
+                    {p.hebrewLabel}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
 
         {/* Actions */}
         <div className="flex items-center gap-1 shrink-0">
@@ -172,27 +213,6 @@ export function TopBar({
         </div>
       </div>
 
-      {/* Mobile Prayer Selector Strip */}
-      <div className="md:hidden px-4 pb-2.5 flex items-center gap-1.5 overflow-x-auto">
-        {PRAYER_OPTIONS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            disabled={!p.available}
-            onClick={() => p.available && onChangePrayer(p.id)}
-            className={`shrink-0 px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
-              p.id === settings.prayer
-                ? 'bg-ink-900 text-white border-ink-900 dark:bg-brass-500 dark:border-brass-500'
-                : p.available
-                  ? 'border-parchment-200 dark:border-white/15 text-ink-700 dark:text-white/75 hover:bg-parchment-100 dark:hover:bg-white/10'
-                  : 'border-parchment-200 dark:border-white/15 text-ink-500 dark:text-white/40 cursor-not-allowed'
-            }`}
-          >
-            {p.label}
-            {!p.available ? ' · Soon' : ''}
-          </button>
-        ))}
-      </div>
     </header>
   );
 }
