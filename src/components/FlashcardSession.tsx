@@ -1,14 +1,18 @@
 import {
+  BarChart3,
   CheckCircle2,
   Eye,
   EyeOff,
   RotateCcw,
   Sparkles,
   BookOpen,
+  Undo2,
+  X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type {
   Flashcard,
+  FlashcardProgress,
   FlashcardProgressMap,
   ReviewRating,
 } from '../types/flashcard';
@@ -27,7 +31,7 @@ interface FlashcardSessionProps {
   prayer: Prayer;
   settings: ReaderSettings;
   progressMap: FlashcardProgressMap;
-  onUpdateProgress: (cardId: string, next: FlashcardProgressMap[string]) => void;
+  onUpdateProgress: (cardId: string, next: FlashcardProgress | undefined) => void;
   onResetDeck: (cardIds: string[]) => void;
   onBackToReader: () => void;
 }
@@ -88,6 +92,18 @@ export function FlashcardSession({
   const [showHint, setShowHint] = useState(false);
   const [reviewedCount, setReviewedCount] = useState(0);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [showProgressModal, setShowProgressModal] = useState(false);
+  const [progressFilter, setProgressFilter] = useState<
+    'all' | 'due' | 'learning' | 'mastered' | 'new'
+  >('all');
+  const [history, setHistory] = useState<
+    {
+      queue: Flashcard[];
+      cardId: string;
+      prevProgress: FlashcardProgress | undefined;
+      reviewedCount: number;
+    }[]
+  >([]);
 
   const fullDeck = useMemo(
     () =>
@@ -110,6 +126,7 @@ export function FlashcardSession({
     setIsFlipped(false);
     setReviewedCount(0);
     setConfirmReset(false);
+    setHistory([]);
   }, [prayer.id, prayer.nusach, selectedSectionId]);
 
   const currentCard = queue[0] ?? null;
@@ -118,6 +135,16 @@ export function FlashcardSession({
   const handleRate = useCallback(
     (rating: ReviewRating) => {
       if (!currentCard) return;
+      setHistory((h) => [
+        ...h,
+        {
+          queue,
+          cardId: currentCard.id,
+          prevProgress: currentProgress,
+          reviewedCount,
+        },
+      ]);
+
       const nextProgress = scheduleCard(currentCard.id, currentProgress, rating);
       onUpdateProgress(currentCard.id, nextProgress);
 
@@ -136,13 +163,26 @@ export function FlashcardSession({
       setReviewedCount((c) => c + 1);
       setIsFlipped(false);
     },
-    [currentCard, currentProgress, onUpdateProgress],
+    [currentCard, currentProgress, onUpdateProgress, queue, reviewedCount],
   );
+
+  const handleUndo = useCallback(() => {
+    setHistory((prev) => {
+      if (prev.length === 0) return prev;
+      const last = prev[prev.length - 1];
+      onUpdateProgress(last.cardId, last.prevProgress);
+      setQueue(last.queue);
+      setReviewedCount(last.reviewedCount);
+      setIsFlipped(true);
+      return prev.slice(0, -1);
+    });
+  }, [onUpdateProgress]);
 
   const handleStudyAll = () => {
     setQueue([...fullDeck]);
     setIsFlipped(false);
     setReviewedCount(0);
+    setHistory([]);
   };
 
   const handleResetCurrentDeck = () => {
@@ -152,9 +192,10 @@ export function FlashcardSession({
     setIsFlipped(false);
     setReviewedCount(0);
     setConfirmReset(false);
+    setHistory([]);
   };
 
-  // Keyboard shortcuts: Space/Enter to flip, 1-4 to rate
+  // Keyboard shortcuts: Space/Enter to flip, 1-4 to rate, Z / Ctrl+Z to undo
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (
@@ -162,6 +203,12 @@ export function FlashcardSession({
         e.target instanceof HTMLTextAreaElement ||
         e.target instanceof HTMLSelectElement
       ) {
+        return;
+      }
+
+      if ((e.key === 'z' || e.key === 'Z') && !e.shiftKey) {
+        e.preventDefault();
+        handleUndo();
         return;
       }
 
@@ -185,11 +232,37 @@ export function FlashcardSession({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [currentCard, isFlipped, handleRate]);
+  }, [currentCard, isFlipped, handleRate, handleUndo]);
 
   const totalInSession = reviewedCount + queue.length;
   const progressPct =
     totalInSession > 0 ? Math.round((reviewedCount / totalInSession) * 100) : 100;
+  const masteryPct =
+    stats.total > 0 ? Math.round((stats.masteredCount / stats.total) * 100) : 0;
+
+  const now = Date.now();
+  const formatNextReview = (dueDate: number) => {
+    const diffMs = dueDate - now;
+    if (diffMs <= 0) return 'Due now';
+    const diffHours = Math.round(diffMs / (60 * 60 * 1000));
+    if (diffHours < 24) return `In ${Math.max(1, diffHours)}h`;
+    const diffDays = Math.round(diffMs / (24 * 60 * 60 * 1000));
+    if (diffDays < 30) return `In ${diffDays}d`;
+    const diffMonths = Math.round(diffDays / 30);
+    return `In ${diffMonths}mo`;
+  };
+
+  const getCardStatus = (p: FlashcardProgress | undefined) => {
+    if (!p) return 'new' as const;
+    if (p.dueDate <= now) return 'due' as const;
+    if (p.interval >= 7) return 'mastered' as const;
+    return 'learning' as const;
+  };
+
+  const filteredDeck = useMemo(() => {
+    if (progressFilter === 'all') return fullDeck;
+    return fullDeck.filter((card) => getCardStatus(progressMap[card.id]) === progressFilter);
+  }, [fullDeck, progressMap, progressFilter]);
 
   const hebrewText = currentCard
     ? settings.showNikud
@@ -202,11 +275,11 @@ export function FlashcardSession({
     : '';
 
   return (
-    <main className="mx-auto w-full max-w-2xl px-4 py-3 sm:py-5 flex-1 min-h-0 flex flex-col">
+    <main className="mx-auto w-full max-w-2xl px-4 py-3 sm:py-5 pb-8 flex-1 overflow-y-auto flex flex-col">
       {/* Header & Section Filter */}
-      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 mb-3">
-        <div>
-          <h1 className="text-lg font-semibold text-ink-900 dark:text-[#F1ECE2]">
+      <div className="shrink-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 mb-3">
+        <div className="min-w-0">
+          <h1 className="text-lg font-semibold text-ink-900 dark:text-[#F1ECE2] truncate">
             Study: {prayer.titleEn}
           </h1>
           <p className="text-xs text-ink-500 dark:text-white/60">
@@ -215,13 +288,13 @@ export function FlashcardSession({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           {prayer.sections.length > 1 && (
             <select
               value={selectedSectionId}
               onChange={(e) => setSelectedSectionId(e.target.value)}
               aria-label="Filter by section"
-              className="rounded-lg border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] px-2.5 py-1.5 text-xs font-medium text-ink-800 dark:text-[#F1ECE2] focus:outline-none focus:ring-2 focus:ring-brass-500/40"
+              className="max-w-full rounded-lg border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] px-2.5 py-1.5 text-xs font-medium text-ink-800 dark:text-[#F1ECE2] focus:outline-none focus:ring-2 focus:ring-brass-500/40"
             >
               <option value="all">All Sections ({prayer.sections.length})</option>
               {prayer.sections.map((sec) => (
@@ -231,6 +304,27 @@ export function FlashcardSession({
               ))}
             </select>
           )}
+
+          <button
+            type="button"
+            onClick={() => setShowProgressModal(true)}
+            title="View per-word study progress"
+            className="inline-flex items-center gap-1 rounded-lg border border-parchment-200 dark:border-white/15 px-2.5 py-1.5 text-xs font-medium text-ink-600 dark:text-white/70 hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+          >
+            <BarChart3 className="h-3.5 w-3.5" />
+            Progress
+          </button>
+
+          <button
+            type="button"
+            onClick={handleUndo}
+            disabled={history.length === 0}
+            title="Undo last rating (Z)"
+            className="inline-flex items-center gap-1 rounded-lg border border-parchment-200 dark:border-white/15 px-2.5 py-1.5 text-xs font-medium text-ink-600 dark:text-white/70 hover:bg-parchment-100 dark:hover:bg-white/10 disabled:opacity-40 disabled:pointer-events-none transition-colors"
+          >
+            <Undo2 className="h-3.5 w-3.5" />
+            Undo
+          </button>
 
           {!confirmReset ? (
             <button
@@ -281,7 +375,7 @@ export function FlashcardSession({
 
       {/* Active Flashcard or Completion State */}
       {currentCard ? (
-        <div className="flex-1 min-h-0 flex flex-col justify-between gap-3">
+        <div className="flex-1 flex flex-col justify-between gap-3">
           {/* Card Surface */}
           <div
             onClick={() => !isFlipped && setIsFlipped(true)}
@@ -294,7 +388,7 @@ export function FlashcardSession({
               }
             }}
             aria-label={isFlipped ? 'Flashcard answer' : 'Tap to reveal answer'}
-            className={`relative flex-1 min-h-0 rounded-2xl border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] shadow-sm px-5 py-10 sm:px-8 flex flex-col items-center justify-center text-center overflow-hidden transition-all ${
+            className={`relative flex-1 min-h-[14rem] sm:min-h-[18rem] rounded-2xl border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] shadow-sm px-5 py-8 sm:px-8 sm:py-10 flex flex-col items-center justify-center text-center overflow-hidden transition-all ${
               !isFlipped
                 ? 'cursor-pointer hover:border-brass-500/50 hover:shadow-md'
                 : ''
@@ -357,6 +451,12 @@ export function FlashcardSession({
                 {currentCard.note && (
                   <p className="text-xs text-ink-500 dark:text-white/60 pt-0.5 line-clamp-2">
                     {currentCard.note}
+                  </p>
+                )}
+                {currentProgress && (
+                  <p className="text-[11px] text-ink-400 dark:text-white/40 pt-1">
+                    {currentProgress.repetitions} reps · {currentProgress.interval}d interval ·{' '}
+                    {currentProgress.easeFactor.toFixed(2)}× ease
                   </p>
                 )}
               </div>
@@ -433,6 +533,151 @@ export function FlashcardSession({
               <BookOpen className="h-4 w-4" />
               Back to Prayer
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Per-Word Progress Modal */}
+      {showProgressModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-[1px] p-4"
+          onClick={() => setShowProgressModal(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Deck word progress"
+            className="w-full max-w-2xl max-h-[75dvh] flex flex-col rounded-2xl border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="shrink-0 flex items-center justify-between px-5 py-4 border-b border-parchment-200 dark:border-white/10">
+              <div>
+                <h2 className="text-base font-semibold text-ink-900 dark:text-[#F1ECE2]">
+                  Word Progress — {prayer.titleEn}
+                </h2>
+                <p className="text-xs text-ink-500 dark:text-white/55 mt-0.5">
+                  {masteryPct}% mastered ({stats.masteredCount}/{stats.total} words)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowProgressModal(false)}
+                aria-label="Close progress"
+                className="rounded-lg p-1.5 text-ink-400 hover:text-ink-700 dark:text-white/50 dark:hover:text-white hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Scrollable Body: Mastery Bar + Filter Pills + Word List */}
+            <div className="flex-1 min-h-0 overflow-y-auto">
+              <div className="px-5 py-3 border-b border-parchment-200/70 dark:border-white/10 space-y-3 bg-parchment-50/50 dark:bg-white/[0.02]">
+              <div className="h-1.5 w-full rounded-full bg-parchment-200 dark:bg-white/10 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+                  style={{ width: `${masteryPct}%` }}
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { id: 'all', label: `All (${fullDeck.length})` },
+                    { id: 'due', label: `Due (${stats.dueCount})` },
+                    {
+                      id: 'learning',
+                      label: `Learning (${Math.max(
+                        0,
+                        stats.total - stats.newCount - stats.dueCount - stats.masteredCount,
+                      )})`,
+                    },
+                    { id: 'mastered', label: `Mastered (${stats.masteredCount})` },
+                    { id: 'new', label: `New (${stats.newCount})` },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setProgressFilter(tab.id)}
+                    className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
+                      progressFilter === tab.id
+                        ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-[#1C1A17]'
+                        : 'bg-parchment-100 text-ink-600 hover:bg-parchment-200 dark:bg-white/10 dark:text-white/70 dark:hover:bg-white/15'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Word List */}
+            <div className="divide-y divide-parchment-200/70 dark:divide-white/10 px-5">
+              {filteredDeck.length === 0 ? (
+                <p className="py-10 text-center text-sm text-ink-400 dark:text-white/45">
+                  No words match this filter.
+                </p>
+              ) : (
+                filteredDeck.map((card) => {
+                  const p = progressMap[card.id];
+                  const status = getCardStatus(p);
+                  const badgeClass =
+                    status === 'mastered'
+                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
+                      : status === 'due'
+                        ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
+                        : status === 'learning'
+                          ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
+                          : 'bg-parchment-100 text-ink-600 dark:bg-white/10 dark:text-white/60';
+
+                  return (
+                    <div
+                      key={card.id}
+                      className="py-3 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-baseline gap-2 flex-wrap">
+                          <span
+                            dir="rtl"
+                            className={`${FONT_CLASS[settings.hebrewFont]} text-lg text-ink-900 dark:text-[#F1ECE2]`}
+                          >
+                            {settings.showNikud ? card.he : stripNikud(card.he)}
+                          </span>
+                          <span className="text-xs font-medium text-brass-600 dark:text-[#E2B869]">
+                            {formatTranslit(card.tr, settings.translitStyle)}
+                          </span>
+                        </div>
+                        <p className="text-xs text-ink-600 dark:text-white/70 truncate">
+                          {card.en}
+                        </p>
+                      </div>
+
+                      <div className="shrink-0 text-right">
+                        <span
+                          className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium capitalize ${badgeClass}`}
+                        >
+                          {status}
+                        </span>
+                        <p
+                          className="text-[11px] text-ink-400 dark:text-white/45 mt-1"
+                          title={
+                            p
+                              ? `Next review: ${new Date(p.dueDate).toLocaleString()}`
+                              : 'Not studied yet'
+                          }
+                        >
+                          {p
+                            ? `${formatNextReview(p.dueDate)} · ${p.interval}d · ${p.repetitions} reps`
+                            : 'Not studied'}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+            </div>
           </div>
         </div>
       )}

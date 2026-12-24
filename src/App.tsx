@@ -116,7 +116,14 @@ export default function App() {
           settings={settings}
           progressMap={flashcardProgress}
           onUpdateProgress={(cardId, next) =>
-            setFlashcardProgress((prev) => ({ ...prev, [cardId]: next }))
+            setFlashcardProgress((prev) => {
+              if (next === undefined) {
+                const copy = { ...prev };
+                delete copy[cardId];
+                return copy;
+              }
+              return { ...prev, [cardId]: next };
+            })
           }
           onResetDeck={(cardIds) =>
             setFlashcardProgress((prev) => {

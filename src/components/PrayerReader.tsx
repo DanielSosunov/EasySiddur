@@ -1,4 +1,5 @@
-import { Info, Sparkles } from 'lucide-react';
+import { Info, Sparkles, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import type {
   HebrewFont,
   Prayer,
@@ -6,6 +7,7 @@ import type {
   SeasonOption,
   SpecialDay,
   TextScale,
+  WordToken,
 } from '../types/prayer';
 import { isConditionActive } from '../utils/conditions';
 import { formatHebrew } from '../utils/hebrew';
@@ -64,6 +66,17 @@ export function PrayerReader({
   const vocabHeSize = VOCAB_HEBREW_SIZE[settings.textScale];
   const trSize = TRANSLIT_SIZE[settings.textScale];
   const enSize = ENGLISH_SIZE[settings.textScale];
+
+  const [selectedWord, setSelectedWord] = useState<WordToken | null>(null);
+
+  useEffect(() => {
+    if (!selectedWord) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedWord(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedWord]);
 
   const isPeekHelpful = !settings.showTranslit || !settings.showEnglish;
 
@@ -204,7 +217,13 @@ export function PrayerReader({
                           >
                             {segment.words.map((word, idx) => (
                               <span key={`${segment.id}-w-${idx}`}>
-                                {formatHebrew(word.he, settings.showNikud)}
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedWord(word)}
+                                  className="inline cursor-pointer appearance-none bg-transparent p-0 m-0 border-0 font-inherit text-inherit focus:outline-none"
+                                >
+                                  {formatHebrew(word.he, settings.showNikud)}
+                                </button>
                                 {idx < segment.words.length - 1 ? ' ' : ''}
                               </span>
                             ))}
@@ -235,9 +254,11 @@ export function PrayerReader({
                       <div className="space-y-3">
                         <div className="flex flex-wrap gap-x-2.5 gap-y-3.5" dir="rtl">
                           {segment.words.map((word, idx) => (
-                            <div
+                            <button
+                              type="button"
                               key={`${segment.id}-vw-${idx}`}
-                              className="flex flex-col items-center text-center rounded-xl border border-parchment-200/90 dark:border-white/10 bg-white/80 dark:bg-white/[0.04] px-3 py-2 min-w-[4.25rem] shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+                              onClick={() => setSelectedWord(word)}
+                              className="cursor-pointer flex flex-col items-center text-center rounded-xl border border-parchment-200/90 dark:border-white/10 bg-white/80 dark:bg-white/[0.04] px-3 py-2 min-w-[4.25rem] shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
                             >
                               {settings.showHebrew && (
                                 <span
@@ -272,7 +293,7 @@ export function PrayerReader({
                                   title={word.note}
                                 />
                               )}
-                            </div>
+                            </button>
                           ))}
                         </div>
 
@@ -305,6 +326,54 @@ export function PrayerReader({
       <footer className="mt-14 pt-6 border-t border-parchment-200 dark:border-white/10 text-xs text-ink-500 dark:text-white/45 leading-relaxed">
         {prayer.attribution}
       </footer>
+
+      {/* Word Info Popover */}
+      {selectedWord && (
+        <div
+          className="no-print fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/35 backdrop-blur-[1px] p-4"
+          onClick={() => setSelectedWord(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Word details"
+            className="w-full max-w-sm rounded-2xl border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div
+                className={`hebrew-text ${fontClass} text-3xl text-ink-900 dark:text-[#F6F2EA] leading-snug`}
+                lang="he"
+                dir="rtl"
+              >
+                {formatHebrew(selectedWord.he, settings.showNikud)}
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedWord(null)}
+                aria-label="Close word details"
+                className="rounded-lg p-1 text-ink-400 hover:text-ink-700 dark:text-white/50 dark:hover:text-white hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-3 space-y-1.5 ltr-text">
+              <p className="font-translit text-sm font-medium text-brass-600 dark:text-[#E2B869]">
+                {formatTranslit(selectedWord.tr, settings.translitStyle)}
+              </p>
+              <p className="text-base font-semibold text-ink-900 dark:text-[#F1ECE2]">
+                {selectedWord.en}
+              </p>
+              {selectedWord.note && (
+                <p className="pt-1.5 text-xs text-ink-500 dark:text-white/60 leading-relaxed border-t border-parchment-200/70 dark:border-white/10">
+                  {selectedWord.note}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
