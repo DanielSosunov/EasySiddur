@@ -48,11 +48,11 @@ export function SettingsDrawer({ settings, onUpdate, onToggleLayer, onClose }: S
       aria-label="Display & Reading Settings"
     >
       <div
-        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] shadow-2xl"
+        className="w-full max-w-2xl max-h-[75dvh] flex flex-col rounded-2xl border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-parchment-200 dark:border-white/10">
+        <div className="shrink-0 flex items-center justify-between px-5 py-3 border-b border-parchment-200 dark:border-white/10">
           <h2 className="text-sm font-semibold text-ink-900 dark:text-[#F1ECE2]">
             Display &amp; Reading Settings
           </h2>
@@ -67,7 +67,7 @@ export function SettingsDrawer({ settings, onUpdate, onToggleLayer, onClose }: S
         </div>
 
         {/* Modal Body */}
-        <div className="p-5 grid gap-5 sm:grid-cols-2">
+        <div className="overflow-y-auto flex-1 p-4 sm:p-5 grid gap-4 sm:gap-5 sm:grid-cols-2">
           {/* Visible Layers & Nikud */}
           <div>
             <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-white/50 mb-2">
@@ -98,23 +98,28 @@ export function SettingsDrawer({ settings, onUpdate, onToggleLayer, onClose }: S
                 );
               })}
 
-              {settings.showHebrew && (
-                <button
-                  type="button"
-                  onClick={() => onUpdate({ showNikud: !settings.showNikud })}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all border flex items-center gap-1 ${
-                    settings.showNikud
+              <button
+                type="button"
+                disabled={!settings.showHebrew}
+                onClick={() => onUpdate({ showNikud: !settings.showNikud })}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all border flex items-center gap-1 ${
+                  !settings.showHebrew
+                    ? 'opacity-45 cursor-not-allowed bg-parchment-50 dark:bg-white/5 text-ink-500 dark:text-white/50 border-parchment-300/80 dark:border-white/10'
+                    : settings.showNikud
                       ? 'bg-brass-500/15 text-brass-600 dark:text-[#E2B869] border-brass-500/40'
                       : 'bg-parchment-50 dark:bg-white/5 text-ink-500 dark:text-white/60 border-parchment-300/80 dark:border-white/10'
-                  }`}
-                  title="Toggle Hebrew vowels (nikud)"
-                >
-                  <span className="font-he-frank text-sm leading-none">
-                    {settings.showNikud ? 'בָּ' : 'ב'}
-                  </span>
-                  <span>Nikud {settings.showNikud ? 'On' : 'Off'}</span>
-                </button>
-              )}
+                }`}
+                title={
+                  settings.showHebrew
+                    ? 'Toggle Hebrew vowels (nikud)'
+                    : 'Enable Hebrew to toggle Nikud'
+                }
+              >
+                <span className="font-he-frank text-sm leading-none">
+                  {settings.showNikud ? 'בָּ' : 'ב'}
+                </span>
+                <span>Nikud {settings.showNikud ? 'On' : 'Off'}</span>
+              </button>
             </div>
           </div>
 
@@ -155,44 +160,29 @@ export function SettingsDrawer({ settings, onUpdate, onToggleLayer, onClose }: S
             </div>
           </div>
 
-          {/* Quick Presets */}
-          <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-white/50 mb-2">
-              Quick View Presets
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {[
-                { label: 'All 3', patch: { showHebrew: true, showTranslit: true, showEnglish: true } },
-                { label: 'Hebrew Only', patch: { showHebrew: true, showTranslit: false, showEnglish: false } },
-                { label: 'Translit Only', patch: { showHebrew: false, showTranslit: true, showEnglish: false } },
-                { label: 'English Only', patch: { showHebrew: false, showTranslit: false, showEnglish: true } },
-                { label: 'Heb + EN', patch: { showHebrew: true, showTranslit: false, showEnglish: true } },
-              ].map((preset) => (
-                <button
-                  key={preset.label}
-                  type="button"
-                  onClick={() => onUpdate(preset.patch)}
-                  className="px-2.5 py-1 rounded-md text-xs font-medium border border-parchment-200 dark:border-white/15 hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
           {/* Hebrew Font Picker with Live Nikud Preview */}
           <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-white/50 mb-2">
-              Hebrew Font (Nikud Preview)
+            <div className="flex flex-wrap items-baseline justify-between gap-1 mb-2">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-white/50">
+                Hebrew Font (Nikud Preview)
+              </div>
+              {!settings.showHebrew && (
+                <span className="text-[10px] text-ink-500/80 dark:text-white/40">
+                  Enable Hebrew to select this option
+                </span>
+              )}
             </div>
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className={`grid grid-cols-3 gap-1.5 ${!settings.showHebrew ? 'opacity-45' : ''}`}>
               {FONT_OPTIONS.map((font) => (
                 <button
                   key={font.id}
                   type="button"
+                  disabled={!settings.showHebrew}
                   onClick={() => onUpdate({ hebrewFont: font.id })}
-                  title={font.desc}
+                  title={settings.showHebrew ? font.desc : 'Enable Hebrew to select a font'}
                   className={`rounded-lg border px-2 py-1.5 text-center transition-all ${
+                    !settings.showHebrew ? 'cursor-not-allowed' : ''
+                  } ${
                     settings.hebrewFont === font.id
                       ? 'border-brass-500 bg-brass-500/10 text-ink-900 dark:text-white'
                       : 'border-parchment-200 dark:border-white/15 hover:bg-parchment-100 dark:hover:bg-white/5'
@@ -232,10 +222,17 @@ export function SettingsDrawer({ settings, onUpdate, onToggleLayer, onClose }: S
 
           {/* Transliteration Style */}
           <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-white/50 mb-2">
-              Transliteration
+            <div className="flex flex-wrap items-baseline justify-between gap-1 mb-2">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-white/50">
+                Transliteration
+              </div>
+              {!settings.showTranslit && (
+                <span className="text-[10px] text-ink-500/80 dark:text-white/40">
+                  Enable Translit to select this option
+                </span>
+              )}
             </div>
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className={`grid grid-cols-2 gap-1.5 ${!settings.showTranslit ? 'opacity-45' : ''}`}>
               {(
                 [
                   { id: 'beginner', label: 'Beginner', sample: 'te-hi-la-TE-cha' },
@@ -245,8 +242,12 @@ export function SettingsDrawer({ settings, onUpdate, onToggleLayer, onClose }: S
                 <button
                   key={opt.id}
                   type="button"
+                  disabled={!settings.showTranslit}
                   onClick={() => onUpdate({ translitStyle: opt.id })}
+                  title={settings.showTranslit ? undefined : 'Enable Translit to select this option'}
                   className={`rounded-lg border px-2 py-1.5 text-center transition-all ${
+                    !settings.showTranslit ? 'cursor-not-allowed' : ''
+                  } ${
                     settings.translitStyle === opt.id
                       ? 'border-brass-500 bg-brass-500/10 text-ink-900 dark:text-white'
                       : 'border-parchment-200 dark:border-white/15 hover:bg-parchment-100 dark:hover:bg-white/5'

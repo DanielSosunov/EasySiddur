@@ -1,5 +1,6 @@
-import { BookOpen, ChevronDown, Moon, Printer, SlidersHorizontal, Sun } from 'lucide-react';
+import { BookOpen, ChevronDown, Moon, Printer, SlidersHorizontal, Sun, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { NUSACH_OPTIONS, PRAYER_OPTIONS } from '../data/edot-hamizrach/aleinu';
 import type { NusachId, PrayerId, ReaderSettings } from '../types/prayer';
 
@@ -74,49 +75,77 @@ export function TopBar({
               </div>
             </button>
 
-            {nusachOpen && (
-              <div className="absolute left-0 mt-2 w-72 rounded-xl border border-parchment-200 dark:border-white/10 bg-white dark:bg-[#1E1C19] shadow-xl p-1.5 z-50">
-                {NUSACH_OPTIONS.map((option) => (
-                  <button
-                    key={option.id}
-                    type="button"
-                    disabled={!option.available}
-                    onClick={() => {
-                      if (option.available) {
-                        onChangeNusach(option.id);
-                        setNusachOpen(false);
-                      }
-                    }}
-                    className={`w-full text-left rounded-lg px-3 py-2.5 transition-colors flex items-start justify-between gap-2 ${
-                      option.id === settings.nusach
-                        ? 'bg-parchment-100 dark:bg-white/10'
-                        : option.available
-                          ? 'hover:bg-parchment-50 dark:hover:bg-white/5'
-                          : 'opacity-55 cursor-not-allowed'
-                    }`}
+            {nusachOpen &&
+              createPortal(
+                <div
+                  className="no-print fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+                  onClick={() => setNusachOpen(false)}
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Select nusach"
+                >
+                  <div
+                    className="w-full max-w-sm max-h-[75dvh] flex flex-col rounded-2xl border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] shadow-2xl"
+                    onClick={(e) => e.stopPropagation()}
                   >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-ink-900 dark:text-[#F1ECE2]">
-                          {option.label}
-                        </span>
-                        <span className="hebrew-text font-he-frank text-sm text-ink-500 dark:text-white/60">
-                          {option.hebrewLabel}
-                        </span>
-                      </div>
-                      <p className="text-xs text-ink-500 dark:text-white/55 mt-0.5 leading-snug">
-                        {option.description}
-                      </p>
+                    <div className="shrink-0 flex items-center justify-between px-5 py-3 border-b border-parchment-200 dark:border-white/10">
+                      <h2 className="text-sm font-semibold text-ink-900 dark:text-[#F1ECE2]">
+                        Select Nusach
+                      </h2>
+                      <button
+                        type="button"
+                        onClick={() => setNusachOpen(false)}
+                        className="h-8 w-8 flex items-center justify-center rounded-lg text-ink-500 dark:text-white/60 hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+                        aria-label="Close nusach selector"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
                     </div>
-                    {!option.available && (
-                      <span className="shrink-0 rounded-full bg-parchment-200/80 dark:bg-white/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-ink-700 dark:text-white/70">
-                        Soon
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
+                    <div className="overflow-y-auto flex-1 p-2 space-y-1">
+                      {NUSACH_OPTIONS.map((option) => (
+                        <button
+                          key={option.id}
+                          type="button"
+                          disabled={!option.available}
+                          onClick={() => {
+                            if (option.available) {
+                              onChangeNusach(option.id);
+                              setNusachOpen(false);
+                            }
+                          }}
+                          className={`w-full text-left rounded-xl px-3 py-2.5 transition-colors flex items-start justify-between gap-2 ${
+                            option.id === settings.nusach
+                              ? 'bg-parchment-100 dark:bg-white/10'
+                              : option.available
+                                ? 'hover:bg-parchment-50 dark:hover:bg-white/5'
+                                : 'opacity-55 cursor-not-allowed'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-semibold text-ink-900 dark:text-[#F1ECE2]">
+                                {option.label}
+                              </span>
+                              <span className="hebrew-text font-he-frank text-sm text-ink-500 dark:text-white/60">
+                                {option.hebrewLabel}
+                              </span>
+                            </div>
+                            <p className="text-xs text-ink-500 dark:text-white/55 mt-0.5 leading-snug">
+                              {option.description}
+                            </p>
+                          </div>
+                          {!option.available && (
+                            <span className="shrink-0 rounded-full bg-parchment-200/80 dark:bg-white/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-ink-700 dark:text-white/70">
+                              Soon
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>,
+                document.body,
+              )}
           </div>
         </div>
 
@@ -143,35 +172,63 @@ export function TopBar({
             </div>
           </button>
 
-          {prayerOpen && (
-            <div className="absolute left-0 sm:left-1/2 sm:-translate-x-1/2 mt-2 w-64 rounded-xl border border-parchment-200 dark:border-white/10 bg-white dark:bg-[#1E1C19] shadow-xl p-1.5 z-50">
-              {PRAYER_OPTIONS.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  disabled={!p.available}
-                  onClick={() => {
-                    if (p.available) {
-                      onChangePrayer(p.id);
-                      setPrayerOpen(false);
-                    }
-                  }}
-                  className={`w-full text-left rounded-lg px-3 py-2 transition-colors flex items-center justify-between gap-2 ${
-                    p.id === settings.prayer
-                      ? 'bg-parchment-100 dark:bg-white/10 font-semibold'
-                      : p.available
-                        ? 'hover:bg-parchment-50 dark:hover:bg-white/5'
-                        : 'opacity-55 cursor-not-allowed'
-                  }`}
+          {prayerOpen &&
+            createPortal(
+              <div
+                className="no-print fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+                onClick={() => setPrayerOpen(false)}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Select prayer"
+              >
+                <div
+                  className="w-full max-w-sm max-h-[75dvh] flex flex-col rounded-2xl border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] shadow-2xl"
+                  onClick={(e) => e.stopPropagation()}
                 >
-                  <span className="text-sm text-ink-900 dark:text-[#F1ECE2]">{p.label}</span>
-                  <span className="hebrew-text font-he-frank text-sm text-ink-500 dark:text-white/60">
-                    {p.hebrewLabel}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
+                  <div className="shrink-0 flex items-center justify-between px-5 py-3 border-b border-parchment-200 dark:border-white/10">
+                    <h2 className="text-sm font-semibold text-ink-900 dark:text-[#F1ECE2]">
+                      Select Prayer
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setPrayerOpen(false)}
+                      className="h-8 w-8 flex items-center justify-center rounded-lg text-ink-500 dark:text-white/60 hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+                      aria-label="Close prayer selector"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <div className="overflow-y-auto flex-1 p-2 space-y-1">
+                    {PRAYER_OPTIONS.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        disabled={!p.available}
+                        onClick={() => {
+                          if (p.available) {
+                            onChangePrayer(p.id);
+                            setPrayerOpen(false);
+                          }
+                        }}
+                        className={`w-full text-left rounded-xl px-3 py-2.5 transition-colors flex items-center justify-between gap-2 ${
+                          p.id === settings.prayer
+                            ? 'bg-parchment-100 dark:bg-white/10 font-semibold'
+                            : p.available
+                              ? 'hover:bg-parchment-50 dark:hover:bg-white/5'
+                              : 'opacity-55 cursor-not-allowed'
+                        }`}
+                      >
+                        <span className="text-sm text-ink-900 dark:text-[#F1ECE2]">{p.label}</span>
+                        <span className="hebrew-text font-he-frank text-sm text-ink-500 dark:text-white/60">
+                          {p.hebrewLabel}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>,
+              document.body,
+            )}
         </div>
 
         {/* Actions */}
