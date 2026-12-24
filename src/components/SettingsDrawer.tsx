@@ -1,5 +1,5 @@
-import { AlignRight, LayoutGrid, Moon, Printer, Sun, X } from 'lucide-react';
-import { useEffect } from 'react';
+import { AlignRight, LayoutGrid, Moon, Printer, RotateCcw, Sun, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import type { HebrewFont, ReaderSettings, TextScale, TranslitStyle } from '../types/prayer';
 
 interface SettingsDrawerProps {
@@ -8,6 +8,7 @@ interface SettingsDrawerProps {
   onToggleLayer: (layer: 'showHebrew' | 'showTranslit' | 'showEnglish') => void;
   onToggleDark: () => void;
   onPrint: () => void;
+  onResetAllFlashcards: () => void;
   onClose: () => void;
 }
 
@@ -36,8 +37,10 @@ export function SettingsDrawer({
   onToggleLayer,
   onToggleDark,
   onPrint,
+  onResetAllFlashcards,
   onClose,
 }: SettingsDrawerProps) {
+  const [confirmResetAll, setConfirmResetAll] = useState(false);
   useEffect(() => {
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -325,6 +328,43 @@ export function SettingsDrawer({
                 <span>Print Study Sheet</span>
               </button>
             </div>
+          </div>
+
+          {/* Study & Progress */}
+          <div className="sm:col-span-2 pt-2 border-t border-parchment-200 dark:border-white/10">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-white/50 mb-2">
+              Study &amp; Progress
+            </div>
+            {!confirmResetAll ? (
+              <button
+                type="button"
+                onClick={() => setConfirmResetAll(true)}
+                className="w-full flex items-center justify-center gap-2 rounded-lg border border-rose-300/80 dark:border-rose-500/30 px-3 py-2 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Reset All Flashcard Progress</span>
+              </button>
+            ) : (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onResetAllFlashcards();
+                    setConfirmResetAll(false);
+                  }}
+                  className="flex-1 rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-700 transition-colors"
+                >
+                  Yes, Reset All Progress
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmResetAll(false)}
+                  className="rounded-lg border border-parchment-200 dark:border-white/15 px-3 py-2 text-xs font-medium text-ink-600 dark:text-white/70 hover:bg-parchment-50 dark:hover:bg-white/5"
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>

@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { FlashcardSession } from './components/FlashcardSession';
 import { PrayerReader } from './components/PrayerReader';
 import { SettingsDrawer } from './components/SettingsDrawer';
 import { TopBar } from './components/TopBar';
 import { getPrayer } from './data/prayers';
 import { useLocalStorage } from './hooks/useLocalStorage';
+import type { FlashcardProgressMap } from './types/flashcard';
 import type { ReaderSettings } from './types/prayer';
+import { buildFlashcardDeck, getDeckStats } from './utils/flashcards';
 
 const DEFAULT_SETTINGS: ReaderSettings = {
   nusach: 'edot-hamizrach',
@@ -29,6 +32,22 @@ export default function App() {
     DEFAULT_SETTINGS,
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [activeView, setActiveView] = useState<'pray' | 'study'>('pray');
+  const [flashcardProgress, setFlashcardProgress] = useLocalStorage<FlashcardProgressMap>(
+    'siddur-learner-flashcards-v1',
+    {},
+  );
+
+  const activePrayer = useMemo(
+    () => getPrayer(settings.nusach, settings.prayer),
+    [settings.nusach, settings.prayer],
+  );
+
+  const dueCount = useMemo(() => {
+    const deck = buildFlashcardDeck(activePrayer);
+    const stats = getDeckStats(deck, flashcardProgress);
+    return stats.newCount + stats.dueCount;
+  }, [activePrayer, flashcardProgress]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', settings.darkMode);
@@ -51,11 +70,19 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div
+      className={
+        activeView === 'study'
+          ? 'h-[100dvh] overflow-hidden flex flex-col'
+          : 'min-h-screen flex flex-col'
+      }
+    >
       <div className="no-print sticky top-0 z-30">
         <TopBar
           settings={settings}
-          settingsOpen={settingsOpen}
+          activeView={activeView}
+          dueCount={dueCount}
+          onChangeView={setActiveView}
           onToggleSettings={() => setSettingsOpen((o) => !o)}
           onChangeNusach={(nusach) => updateSettings({ nusach })}
           onChangePrayer={(prayer) => updateSettings({ prayer })}
@@ -69,17 +96,38 @@ export default function App() {
           onToggleLayer={toggleLayer}
           onToggleDark={() => updateSettings({ darkMode: !settings.darkMode })}
           onPrint={() => window.print()}
+          onResetAllFlashcards={() => setFlashcardProgress({})}
           onClose={() => setSettingsOpen(false)}
         />
       )}
 
-      <PrayerReader
-        key={`${settings.nusach}-${settings.prayer}`}
-        prayer={getPrayer(settings.nusach, settings.prayer)}
-        settings={settings}
-        onChangeSeason={(season) => updateSettings({ season })}
-        onChangeSpecialDay={(specialDay) => updateSettings({ specialDay })}
-      />
+      {activeView === 'pray' ? (
+        <PrayerReader
+          key={`${settings.nusach}-${settings.prayer}`}
+          prayer={activePrayer}
+          settings={settings}
+          onChangeSeason={(season) => updateSettings({ season })}
+          onChangeSpecialDay={(specialDay) => updateSettings({ specialDay })}
+        />
+      ) : (
+        <FlashcardSession
+          key={`study-${settings.nusach}-${settings.prayer}`}
+          prayer={activePrayer}
+          settings={settings}
+          progressMap={flashcardProgress}
+          onUpdateProgress={(cardId, next) =>
+            setFlashcardProgress((prev) => ({ ...prev, [cardId]: next }))
+          }
+          onResetDeck={(cardIds) =>
+            setFlashcardProgress((prev) => {
+              const next = { ...prev };
+              for (const id of cardIds) delete next[id];
+              return next;
+            })
+          }
+          onBackToReader={() => setActiveView('pray')}
+        />
+      )}
     </div>
   );
 }

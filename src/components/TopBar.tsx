@@ -1,4 +1,4 @@
-import { BookOpen, ChevronDown, SlidersHorizontal, X } from 'lucide-react';
+import { BookOpen, ChevronDown, GraduationCap, Menu, SlidersHorizontal, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { NUSACH_OPTIONS, PRAYER_OPTIONS } from '../data/edot-hamizrach/aleinu';
@@ -6,7 +6,9 @@ import type { NusachId, PrayerId, ReaderSettings } from '../types/prayer';
 
 interface TopBarProps {
   settings: ReaderSettings;
-  settingsOpen: boolean;
+  activeView: 'pray' | 'study';
+  dueCount?: number;
+  onChangeView: (view: 'pray' | 'study') => void;
   onToggleSettings: () => void;
   onChangeNusach: (nusach: NusachId) => void;
   onChangePrayer: (prayer: PrayerId) => void;
@@ -17,11 +19,14 @@ const MIN_LABEL_FONT_PX = 10;
 
 export function TopBar({
   settings,
-  settingsOpen,
+  activeView,
+  dueCount = 0,
+  onChangeView,
   onToggleSettings,
   onChangeNusach,
   onChangePrayer,
 }: TopBarProps) {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [nusachOpen, setNusachOpen] = useState(false);
   const [prayerOpen, setPrayerOpen] = useState(false);
   const [labelFontPx, setLabelFontPx] = useState(DEFAULT_LABEL_FONT_PX);
@@ -66,13 +71,13 @@ export function TopBar({
   }, [activeNusach.label, activePrayer.label]);
 
   useEffect(() => {
-    if (!nusachOpen && !prayerOpen) return;
+    if (!nusachOpen && !prayerOpen && !sidebarOpen) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = prevOverflow;
     };
-  }, [nusachOpen, prayerOpen]);
+  }, [nusachOpen, prayerOpen, sidebarOpen]);
 
   return (
     <header className="no-print border-b border-parchment-200 dark:border-white/10 bg-parchment-50/95 dark:bg-[#141311]/95 backdrop-blur-md">
@@ -80,11 +85,21 @@ export function TopBar({
         ref={headerRef}
         className="mx-auto max-w-4xl px-4 py-3 flex items-center justify-between gap-2.5 sm:gap-3"
       >
-        {/* Brand + Nusach switcher */}
+        {/* Left: Sidebar Menu + Nusach switcher */}
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="h-9 w-9 shrink-0 rounded-xl bg-ink-900 dark:bg-brass-500 text-parchment-50 flex items-center justify-center shadow-sm">
-            <BookOpen className="h-4 w-4" strokeWidth={1.9} />
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setSidebarOpen(true);
+              setNusachOpen(false);
+              setPrayerOpen(false);
+            }}
+            className="h-9 w-9 shrink-0 rounded-xl border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] text-ink-900 dark:text-[#F1ECE2] flex items-center justify-center hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+            aria-label="Open navigation menu"
+            aria-expanded={sidebarOpen}
+          >
+            <Menu className="h-4 w-4" />
+          </button>
 
           <div className="relative min-w-0">
             <button
@@ -276,24 +291,117 @@ export function TopBar({
             )}
         </div>
 
-        {/* Actions */}
-        <div className="flex items-center gap-1 shrink-0">
+        {/* Right: Logo */}
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={onToggleSettings}
-            className={`h-9 px-3 flex items-center gap-1.5 rounded-lg text-sm font-medium transition-colors border ${
-              settingsOpen
-                ? 'bg-ink-900 text-white border-ink-900 dark:bg-brass-500 dark:border-brass-500'
-                : 'border-parchment-200 dark:border-white/15 text-ink-900 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
-            }`}
-            aria-expanded={settingsOpen}
-            aria-label="Settings"
+            onClick={() => onChangeView('pray')}
+            className="h-9 w-9 shrink-0 rounded-xl bg-ink-900 dark:bg-brass-500 text-parchment-50 flex items-center justify-center shadow-sm hover:opacity-90 transition-opacity"
+            aria-label="Siddur Learner Home"
+            title="Siddur Learner"
           >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Settings</span>
+            <BookOpen className="h-4 w-4" strokeWidth={1.9} />
           </button>
         </div>
       </div>
+
+      {/* Left Slide-Over Sidebar */}
+      {sidebarOpen &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex bg-black/50 backdrop-blur-sm"
+            onClick={() => setSidebarOpen(false)}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation menu"
+          >
+            <nav
+              className="w-72 max-w-[82vw] h-full bg-white dark:bg-[#1C1A17] border-r border-parchment-200 dark:border-white/15 shadow-2xl flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between px-4 py-3.5 border-b border-parchment-200 dark:border-white/10">
+                <div className="flex items-center gap-2.5">
+                  <div className="h-8 w-8 rounded-lg bg-ink-900 dark:bg-brass-500 text-parchment-50 flex items-center justify-center">
+                    <BookOpen className="h-4 w-4" strokeWidth={1.9} />
+                  </div>
+                  <span className="text-sm font-semibold text-ink-900 dark:text-[#F1ECE2]">
+                    Siddur Learner
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSidebarOpen(false)}
+                  className="h-8 w-8 flex items-center justify-center rounded-lg text-ink-500 dark:text-white/60 hover:bg-parchment-100 dark:hover:bg-white/10"
+                  aria-label="Close navigation menu"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="p-3 space-y-1 flex-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChangeView('pray');
+                    setSidebarOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                    activeView === 'pray'
+                      ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-white'
+                      : 'text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
+                  }`}
+                >
+                  <BookOpen className="h-4 w-4" />
+                  <span>Pray</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChangeView('study');
+                    setSidebarOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                    activeView === 'study'
+                      ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-white'
+                      : 'text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
+                  }`}
+                >
+                  <span className="flex items-center gap-3">
+                    <GraduationCap className="h-4 w-4" />
+                    <span>Study</span>
+                  </span>
+                  {dueCount > 0 && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        activeView === 'study'
+                          ? 'bg-white/20 text-white'
+                          : 'bg-brass-500/15 text-brass-700 dark:text-brass-300'
+                      }`}
+                    >
+                      {dueCount}
+                    </span>
+                  )}
+                </button>
+
+                <div className="my-2 border-t border-parchment-200 dark:border-white/10" />
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSidebarOpen(false);
+                    onToggleSettings();
+                  }}
+                  className="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+                >
+                  <SlidersHorizontal className="h-4 w-4" />
+                  <span>Settings</span>
+                </button>
+              </div>
+            </nav>
+          </div>,
+          document.body,
+        )}
 
     </header>
   );
