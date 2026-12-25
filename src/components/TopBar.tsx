@@ -6,10 +6,9 @@ import type { NusachId, PrayerId, ReaderSettings } from '../types/prayer';
 
 interface TopBarProps {
   settings: ReaderSettings;
-  activeView: 'pray' | 'study' | 'shema-kavana';
+  activeView: 'pray' | 'study' | 'shema-kavana' | 'settings';
   dueCount?: number;
-  onChangeView: (view: 'pray' | 'study' | 'shema-kavana') => void;
-  onToggleSettings: () => void;
+  onChangeView: (view: 'pray' | 'study' | 'shema-kavana' | 'settings') => void;
   onChangeNusach: (nusach: NusachId) => void;
   onChangePrayer: (prayer: PrayerId) => void;
 }
@@ -22,7 +21,6 @@ export function TopBar({
   activeView,
   dueCount = 0,
   onChangeView,
-  onToggleSettings,
   onChangeNusach,
   onChangePrayer,
 }: TopBarProps) {
@@ -504,9 +502,13 @@ export function TopBar({
                   type="button"
                   onClick={() => {
                     setSidebarOpen(false);
-                    onToggleSettings();
+                    onChangeView('settings');
                   }}
-                  className="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+                  className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                    activeView === 'settings'
+                      ? 'bg-ink-900 text-white dark:bg-[#F1ECE2] dark:text-[#141311]'
+                      : 'text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
+                  }`}
                 >
                   <SlidersHorizontal className="h-4 w-4" />
                   <span>Settings</span>

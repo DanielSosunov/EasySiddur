@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FlashcardSession } from './components/FlashcardSession';
 import { PrayerReader } from './components/PrayerReader';
-import { SettingsDrawer } from './components/SettingsDrawer';
+import { SettingsPage } from './components/SettingsPage';
 import ShemaKavana from './components/ShemaKavana';
 import { TopBar } from './components/TopBar';
 import { getPrayer } from './data/prayers';
@@ -10,11 +10,12 @@ import type { FlashcardProgressMap } from './types/flashcard';
 import type { PrayerId, ReaderSettings } from './types/prayer';
 
 const VALID_PRAYERS: PrayerId[] = ['birkat-hatorah', 'shema', 'ashrei', 'amidah', 'aleinu'];
-type ActiveView = 'pray' | 'study' | 'shema-kavana';
+type ActiveView = 'pray' | 'study' | 'shema-kavana' | 'settings';
 
 function parseRoute(pathname: string): { view: ActiveView; prayer?: PrayerId } {
   const clean = pathname.replace(/\/+$/, '') || '/';
   if (clean === '/kabbalah/shema') return { view: 'shema-kavana' };
+  if (clean === '/settings') return { view: 'settings' };
   const prayMatch = clean.match(/^\/pray\/([^/]+)$/);
   if (prayMatch && VALID_PRAYERS.includes(prayMatch[1] as PrayerId)) {
     return { view: 'pray', prayer: prayMatch[1] as PrayerId };
@@ -28,6 +29,7 @@ function parseRoute(pathname: string): { view: ActiveView; prayer?: PrayerId } {
 
 function buildPath(view: ActiveView, prayer: PrayerId): string {
   if (view === 'shema-kavana') return '/kabbalah/shema';
+  if (view === 'settings') return '/settings';
   if (view === 'study') return `/study/${prayer}`;
   return `/pray/${prayer}`;
 }
@@ -56,7 +58,6 @@ export default function App() {
     'siddur-learner-settings-v1',
     DEFAULT_SETTINGS,
   );
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [activeView, setActiveView] = useState<ActiveView>(() => parseRoute(window.location.pathname).view);
   const [flashcardProgress, setFlashcardProgress] = useLocalStorage<FlashcardProgressMap>(
     'siddur-learner-flashcards-v1',
@@ -87,15 +88,19 @@ export default function App() {
     const title =
       activeView === 'shema-kavana'
         ? 'Shema Declaration (Kabbalah) — Easy Siddur'
-        : activeView === 'study'
-          ? `Study ${activePrayer.titleEn} — Easy Siddur`
-          : `${activePrayer.titleEn} — Easy Siddur`;
+        : activeView === 'settings'
+          ? 'Settings — Easy Siddur'
+          : activeView === 'study'
+            ? `Study ${activePrayer.titleEn} — Easy Siddur`
+            : `${activePrayer.titleEn} — Easy Siddur`;
     document.title = title;
 
     const desc =
       activeView === 'shema-kavana'
         ? 'Guided Shema Yisrael kavana with posture, 3D Echad map, and Baruch Shem meditation.'
-        : `${activePrayer.titleEn} (${activePrayer.subtitle}) with Hebrew, transliteration, and English.`;
+        : activeView === 'settings'
+          ? 'Customize text layers, Hebrew font, transliteration style, text size, and appearance.'
+          : `${activePrayer.titleEn} (${activePrayer.subtitle}) with Hebrew, transliteration, and English.`;
     let meta = document.querySelector('meta[name="description"]');
     if (!meta) {
       meta = document.createElement('meta');
@@ -189,23 +194,10 @@ export default function App() {
           activeView={activeView}
           dueCount={dueCount}
           onChangeView={setActiveView}
-          onToggleSettings={() => setSettingsOpen((o) => !o)}
           onChangeNusach={(nusach) => updateSettings({ nusach })}
           onChangePrayer={(prayer) => updateSettings({ prayer })}
         />
       </div>
-
-      {settingsOpen && (
-        <SettingsDrawer
-          settings={settings}
-          onUpdate={updateSettings}
-          onToggleLayer={toggleLayer}
-          onToggleDark={() => updateSettings({ darkMode: !settings.darkMode })}
-          onPrint={() => window.print()}
-          onResetAllFlashcards={() => setFlashcardProgress({})}
-          onClose={() => setSettingsOpen(false)}
-        />
-      )}
 
       {activeView === 'pray' ? (
         <PrayerReader
@@ -217,6 +209,16 @@ export default function App() {
         />
       ) : activeView === 'shema-kavana' ? (
         <ShemaKavana />
+      ) : activeView === 'settings' ? (
+        <SettingsPage
+          settings={settings}
+          onUpdate={updateSettings}
+          onToggleLayer={toggleLayer}
+          onToggleDark={() => updateSettings({ darkMode: !settings.darkMode })}
+          onPrint={() => window.print()}
+          onResetAllFlashcards={() => setFlashcardProgress({})}
+          onBackToReader={() => setActiveView('pray')}
+        />
       ) : (
         <FlashcardSession
           key={`study-${settings.nusach}-${settings.prayer}`}
