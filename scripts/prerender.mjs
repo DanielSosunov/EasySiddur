@@ -62,12 +62,24 @@ async function launchBrowser() {
       // try next browser channel
     }
   }
-  throw new Error('No Chromium/Edge/Chrome browser found. Run: npx playwright install chromium');
+
+  try {
+    const { default: sparticuz } = await import('@sparticuz/chromium');
+    return await chromium.launch({
+      executablePath: await sparticuz.executablePath(),
+      args: sparticuz.args,
+      headless: true,
+    });
+  } catch (err) {
+    throw new Error(
+      `No Chromium/Edge/Chrome browser found (and @sparticuz/chromium failed: ${err?.message || err}).`,
+    );
+  }
 }
 
 async function prerender() {
-  const { server, baseUrl } = await startStaticServer();
   const browser = await launchBrowser();
+  const { server, baseUrl } = await startStaticServer();
 
   try {
     const page = await browser.newPage();
