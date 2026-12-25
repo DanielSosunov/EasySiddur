@@ -79,7 +79,7 @@ export function TopBar({
     };
   }, [nusachOpen, prayerOpen, sidebarOpen]);
 
-  const isKavana = activeView === 'shema-kavana';
+  const isKavana = activeView === 'shema-kavana' || activeView === 'hitbodedut';
 
   return (
     <header

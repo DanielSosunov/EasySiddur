@@ -47,7 +47,7 @@ export default function Hitbodedut() {
   };
 
   return (
-    <div className="min-h-screen bg-[#070912] text-[#F4EFE6] px-4 py-6 sm:p-10 font-sans relative overflow-hidden">
+    <div className="min-h-screen bg-[#070912] text-[#F4EFE6] px-4 pt-16 pb-6 sm:px-10 sm:pt-20 sm:pb-10 font-sans relative overflow-hidden">
       {/* Mystical Keyframes */}
       <style>{`
         @keyframes auroraMoveOne {
