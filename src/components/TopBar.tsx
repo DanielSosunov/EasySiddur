@@ -1,4 +1,4 @@
-import { BookOpen, ChevronDown, GraduationCap, Menu, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { BookOpen, ChevronDown, GraduationCap, HeartHandshake, Menu, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { NUSACH_OPTIONS, PRAYER_OPTIONS } from '../data/edot-hamizrach/aleinu';
@@ -28,6 +28,7 @@ export function TopBar({
 }: TopBarProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [kabbalahOpen, setKabbalahOpen] = useState(false);
+  const [tzedakahOpen, setTzedakahOpen] = useState(false);
   const [nusachOpen, setNusachOpen] = useState(false);
   const [prayerOpen, setPrayerOpen] = useState(false);
   const [labelFontPx, setLabelFontPx] = useState(DEFAULT_LABEL_FONT_PX);
@@ -454,6 +455,45 @@ export function TopBar({
                       >
                         Shema Declaration
                       </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Tzedakah Dropdown */}
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setTzedakahOpen((o) => !o)}
+                    aria-expanded={tzedakahOpen}
+                    className="w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+                  >
+                    <span className="flex items-center gap-3">
+                      <HeartHandshake className="h-4 w-4" />
+                      <span>Tzedakah</span>
+                    </span>
+                    <ChevronDown
+                      className={`h-4 w-4 opacity-60 transition-transform ${
+                        tzedakahOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+
+                  {tzedakahOpen && (
+                    <div className="mt-1 pl-7 space-y-1">
+                      <a
+                        href="https://mitzvahalert.org"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => setSidebarOpen(false)}
+                        className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-ink-700 dark:text-white/80 hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+                      >
+                        <img
+                          src="https://www.google.com/s2/favicons?domain=mitzvahalert.org&sz=64"
+                          alt="Mitzvah Alert logo"
+                          className="h-4 w-4 rounded-sm shrink-0"
+                        />
+                        <span>Mitzvah Alert</span>
+                      </a>
                     </div>
                   )}
                 </div>
