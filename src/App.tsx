@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { FlashcardSession } from './components/FlashcardSession';
 import { PrayerReader } from './components/PrayerReader';
 import { SettingsDrawer } from './components/SettingsDrawer';
+import ShemaKavana from './components/ShemaKavana';
 import { TopBar } from './components/TopBar';
 import { getPrayer } from './data/prayers';
 import { useLocalStorage } from './hooks/useLocalStorage';
@@ -21,6 +22,7 @@ const DEFAULT_SETTINGS: ReaderSettings = {
   translitStyle: 'beginner',
   hebrewFont: 'frank',
   textScale: 'md',
+  englishTextScale: 'md',
   darkMode: false,
   season: 'winter',
   specialDay: 'none',
@@ -32,7 +34,7 @@ export default function App() {
     DEFAULT_SETTINGS,
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [activeView, setActiveView] = useState<'pray' | 'study'>('pray');
+  const [activeView, setActiveView] = useState<'pray' | 'study' | 'shema-kavana'>('pray');
   const [flashcardProgress, setFlashcardProgress] = useLocalStorage<FlashcardProgressMap>(
     'siddur-learner-flashcards-v1',
     {},
@@ -109,6 +111,8 @@ export default function App() {
           onChangeSeason={(season) => updateSettings({ season })}
           onChangeSpecialDay={(specialDay) => updateSettings({ specialDay })}
         />
+      ) : activeView === 'shema-kavana' ? (
+        <ShemaKavana />
       ) : (
         <FlashcardSession
           key={`study-${settings.nusach}-${settings.prayer}`}

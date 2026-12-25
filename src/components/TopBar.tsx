@@ -1,4 +1,4 @@
-import { BookOpen, ChevronDown, GraduationCap, Menu, SlidersHorizontal, X } from 'lucide-react';
+import { BookOpen, ChevronDown, GraduationCap, Menu, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { NUSACH_OPTIONS, PRAYER_OPTIONS } from '../data/edot-hamizrach/aleinu';
@@ -6,9 +6,9 @@ import type { NusachId, PrayerId, ReaderSettings } from '../types/prayer';
 
 interface TopBarProps {
   settings: ReaderSettings;
-  activeView: 'pray' | 'study';
+  activeView: 'pray' | 'study' | 'shema-kavana';
   dueCount?: number;
-  onChangeView: (view: 'pray' | 'study') => void;
+  onChangeView: (view: 'pray' | 'study' | 'shema-kavana') => void;
   onToggleSettings: () => void;
   onChangeNusach: (nusach: NusachId) => void;
   onChangePrayer: (prayer: PrayerId) => void;
@@ -27,6 +27,7 @@ export function TopBar({
   onChangePrayer,
 }: TopBarProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [kabbalahOpen, setKabbalahOpen] = useState(false);
   const [nusachOpen, setNusachOpen] = useState(false);
   const [prayerOpen, setPrayerOpen] = useState(false);
   const [labelFontPx, setLabelFontPx] = useState(DEFAULT_LABEL_FONT_PX);
@@ -85,8 +86,8 @@ export function TopBar({
         ref={headerRef}
         className="mx-auto max-w-4xl px-4 py-3 flex items-center justify-between gap-2.5 sm:gap-3"
       >
-        {/* Left: Sidebar Menu + Nusach switcher */}
-        <div className="flex items-center gap-2.5 min-w-0">
+        {/* Left: Sidebar Menu + Nusach & Prayer switchers */}
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <button
             type="button"
             onClick={() => {
@@ -201,10 +202,9 @@ export function TopBar({
                 document.body,
               )}
           </div>
-        </div>
 
-        {/* Prayer Dropdown Selector */}
-        <div className="relative min-w-0">
+          {/* Prayer Dropdown Selector */}
+          <div className="relative min-w-0">
           <button
             type="button"
             onClick={() => {
@@ -289,6 +289,7 @@ export function TopBar({
               </div>,
               document.body,
             )}
+          </div>
         </div>
 
         {/* Right: Logo */}
@@ -383,6 +384,51 @@ export function TopBar({
                     </span>
                   )}
                 </button>
+
+                <div className="my-2 border-t border-parchment-200 dark:border-white/10" />
+
+                {/* Kabbalah Dropdown */}
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setKabbalahOpen((o) => !o)}
+                    aria-expanded={kabbalahOpen}
+                    className={`w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                      activeView === 'shema-kavana'
+                        ? 'text-brass-600 dark:text-[#E2B869] bg-brass-500/10'
+                        : 'text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
+                    }`}
+                  >
+                    <span className="flex items-center gap-3">
+                      <Sparkles className="h-4 w-4" />
+                      <span>Kabbalah</span>
+                    </span>
+                    <ChevronDown
+                      className={`h-4 w-4 opacity-60 transition-transform ${
+                        kabbalahOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+
+                  {kabbalahOpen && (
+                    <div className="mt-1 pl-7 space-y-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onChangeView('shema-kavana');
+                          setSidebarOpen(false);
+                        }}
+                        className={`w-full flex items-center rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
+                          activeView === 'shema-kavana'
+                            ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-white'
+                            : 'text-ink-700 dark:text-white/80 hover:bg-parchment-100 dark:hover:bg-white/10'
+                        }`}
+                      >
+                        Shema Declaration
+                      </button>
+                    </div>
+                  )}
+                </div>
 
                 <div className="my-2 border-t border-parchment-200 dark:border-white/10" />
 

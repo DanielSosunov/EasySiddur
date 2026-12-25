@@ -108,6 +108,7 @@ export interface ReaderSettings {
   translitStyle: TranslitStyle;
   hebrewFont: HebrewFont;
   textScale: TextScale;
+  englishTextScale: TextScale;
   darkMode: boolean;
   season: SeasonOption;
   specialDay: SpecialDay;

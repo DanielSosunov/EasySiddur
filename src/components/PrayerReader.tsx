@@ -41,6 +41,20 @@ const VOCAB_HEBREW_SIZE: Record<TextScale, string> = {
   xl: 'text-[2.2rem] leading-[2.05]',
 };
 
+const VOCAB_TRANSLIT_SIZE: Record<TextScale, string> = {
+  sm: 'text-[11px] leading-snug',
+  md: 'text-[12px] leading-snug',
+  lg: 'text-[14px] leading-snug',
+  xl: 'text-[16px] leading-snug',
+};
+
+const VOCAB_ENGLISH_SIZE: Record<TextScale, string> = {
+  sm: 'text-[10px] leading-tight',
+  md: 'text-[11px] leading-tight',
+  lg: 'text-[13px] leading-tight',
+  xl: 'text-[15px] leading-tight',
+};
+
 const TRANSLIT_SIZE: Record<TextScale, string> = {
   sm: 'text-sm leading-relaxed',
   md: 'text-[15px] leading-relaxed',
@@ -64,8 +78,11 @@ export function PrayerReader({
   const fontClass = FONT_CLASS[settings.hebrewFont];
   const heSize = HEBREW_SIZE[settings.textScale];
   const vocabHeSize = VOCAB_HEBREW_SIZE[settings.textScale];
-  const trSize = TRANSLIT_SIZE[settings.textScale];
-  const enSize = ENGLISH_SIZE[settings.textScale];
+  const englishScale = settings.englishTextScale ?? settings.textScale;
+  const trSize = TRANSLIT_SIZE[englishScale];
+  const enSize = ENGLISH_SIZE[englishScale];
+  const vocabTrSize = VOCAB_TRANSLIT_SIZE[englishScale];
+  const vocabEnSize = VOCAB_ENGLISH_SIZE[englishScale];
 
   const [selectedWord, setSelectedWord] = useState<WordToken | null>(null);
 
@@ -271,7 +288,7 @@ export function PrayerReader({
 
                               {settings.showTranslit && (
                                 <span
-                                  className="ltr-text font-translit text-[12px] font-normal tracking-[0.01em] text-brass-600 dark:text-[#E2B869] mt-0.5 leading-snug"
+                                  className={`ltr-text font-translit ${vocabTrSize} font-normal tracking-[0.01em] text-brass-600 dark:text-[#E2B869] mt-0.5`}
                                   dir="ltr"
                                 >
                                   {formatTranslit(word.tr, settings.translitStyle)}
@@ -280,7 +297,7 @@ export function PrayerReader({
 
                               {settings.showEnglish && (
                                 <span
-                                  className="ltr-text text-[11px] text-ink-500 dark:text-white/65 mt-0.5 leading-tight max-w-[10rem]"
+                                  className={`ltr-text ${vocabEnSize} text-ink-500 dark:text-white/65 mt-0.5 max-w-[10rem]`}
                                   dir="ltr"
                                 >
                                   {word.en}

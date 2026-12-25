@@ -214,10 +214,10 @@ export function SettingsDrawer({
             </div>
           </div>
 
-          {/* Text Size */}
+          {/* Hebrew Text Size */}
           <div>
             <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-white/50 mb-2">
-              Text Size
+              Hebrew Text Size
             </div>
             <div className="grid grid-cols-4 gap-1 rounded-lg bg-parchment-100 dark:bg-white/10 p-1">
               {SCALE_OPTIONS.map((scale) => (
@@ -227,6 +227,29 @@ export function SettingsDrawer({
                   onClick={() => onUpdate({ textScale: scale.id })}
                   className={`py-1.5 rounded-md text-xs font-semibold transition-all ${
                     settings.textScale === scale.id
+                      ? 'bg-white dark:bg-[#2A2621] text-ink-900 dark:text-white shadow-sm'
+                      : 'text-ink-700 dark:text-white/65'
+                  }`}
+                >
+                  {scale.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* English Text Size (Trans / Translit) */}
+          <div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-white/50 mb-2">
+              English Size (Trans / Translit)
+            </div>
+            <div className="grid grid-cols-4 gap-1 rounded-lg bg-parchment-100 dark:bg-white/10 p-1">
+              {SCALE_OPTIONS.map((scale) => (
+                <button
+                  key={scale.id}
+                  type="button"
+                  onClick={() => onUpdate({ englishTextScale: scale.id })}
+                  className={`py-1.5 rounded-md text-xs font-semibold transition-all ${
+                    (settings.englishTextScale ?? settings.textScale) === scale.id
                       ? 'bg-white dark:bg-[#2A2621] text-ink-900 dark:text-white shadow-sm'
                       : 'text-ink-700 dark:text-white/65'
                   }`}
