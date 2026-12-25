@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 const SOURCES = {
   hitbodedut: {
@@ -17,15 +17,76 @@ export default function Hitbodedut() {
   const [animationsOn, setAnimationsOn] = useState(true);
   const [activeModal, setActiveModal] = useState(false);
 
+  const PRESETS = [
+    { label: '30s', seconds: 30 },
+    { label: '1m', seconds: 60 },
+    { label: '2m', seconds: 120 },
+    { label: '5m', seconds: 300 },
+    { label: '10m', seconds: 600 },
+    { label: '60m', seconds: 3600 },
+  ];
+
   // Timer State (default 5 minutes = 300 seconds)
-  const [selectedMinutes, setSelectedMinutes] = useState(5);
+  const [selectedSeconds, setSelectedSeconds] = useState(300);
   const [secondsLeft, setSecondsLeft] = useState(300);
   const [isRunning, setIsRunning] = useState(false);
+
+  const audioCtxRef = useRef<AudioContext | null>(null);
+
+  const unlockAudio = () => {
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!audioCtxRef.current) {
+        audioCtxRef.current = new AudioCtx();
+      }
+      if (audioCtxRef.current.state === 'suspended') {
+        audioCtxRef.current.resume();
+      }
+    } catch {
+      // Ignore if browser blocks audio
+    }
+  };
+
+  const playGentleChime = () => {
+    try {
+      const ctx = audioCtxRef.current;
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      const playTone = (freq: number, peakGain: number, duration: number) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(peakGain, now + 0.06);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + duration + 0.1);
+      };
+
+      // Pure standard concert-pitch notes: A4 (440 Hz) + soft fifth E5 (659.25 Hz)
+      playTone(440, 0.15, 2.6);
+      playTone(659.25, 0.06, 2.0);
+    } catch {
+      // Ignore if browser blocks audio
+    }
+  };
 
   useEffect(() => {
     if (!isRunning) return;
     if (secondsLeft <= 0) {
       setIsRunning(false);
+      playGentleChime();
       return;
     }
     const interval = setInterval(() => {
@@ -34,10 +95,10 @@ export default function Hitbodedut() {
     return () => clearInterval(interval);
   }, [isRunning, secondsLeft]);
 
-  const handleSelectTime = (mins: number) => {
+  const handleSelectTime = (secs: number) => {
     setIsRunning(false);
-    setSelectedMinutes(mins);
-    setSecondsLeft(mins * 60);
+    setSelectedSeconds(secs);
+    setSecondsLeft(secs);
   };
 
   const formatTime = (totalSeconds: number) => {
@@ -268,24 +329,24 @@ export default function Hitbodedut() {
                 {formatTime(secondsLeft)}
               </div>
               <div className="text-[10px] uppercase tracking-[0.18em] text-[#A5A0B8] mt-1">
-                {secondsLeft === 0 ? 'Complete' : isRunning ? 'Listening...' : 'Ready'}
+                {secondsLeft === 0 ? 'Complete' : isRunning ? 'Quiet Time' : 'Ready'}
               </div>
             </div>
           </div>
 
           {/* Time Presets */}
-          <div className="flex items-center justify-center gap-2 mb-4">
-            {[2, 5, 10, 60].map((mins) => (
+          <div className="flex flex-wrap items-center justify-center gap-2 mb-4">
+            {PRESETS.map((preset) => (
               <button
-                key={mins}
-                onClick={() => handleSelectTime(mins)}
+                key={preset.label}
+                onClick={() => handleSelectTime(preset.seconds)}
                 className={`px-3 py-1 rounded-full text-xs font-medium border transition-all ${
-                  selectedMinutes === mins
+                  selectedSeconds === preset.seconds
                     ? 'bg-[#1F2440] text-[#E5C158] border-[#D4AF37]/50'
                     : 'bg-transparent text-[#8B86A0] border-[#2E324D] hover:text-[#FAF6EE]'
                 }`}
               >
-                {mins}m
+                {preset.label}
               </button>
             ))}
           </div>
@@ -294,7 +355,8 @@ export default function Hitbodedut() {
           <div className="flex items-center justify-center gap-3">
             <button
               onClick={() => {
-                if (secondsLeft === 0) setSecondsLeft(selectedMinutes * 60);
+                unlockAudio();
+                if (secondsLeft === 0) setSecondsLeft(selectedSeconds);
                 setIsRunning(!isRunning);
               }}
               className="px-5 py-2 rounded-full bg-[#D4AF37] text-[#070912] text-xs font-semibold hover:bg-[#E5C158] transition-colors"
@@ -304,7 +366,7 @@ export default function Hitbodedut() {
             <button
               onClick={() => {
                 setIsRunning(false);
-                setSecondsLeft(selectedMinutes * 60);
+                setSecondsLeft(selectedSeconds);
               }}
               className="px-4 py-2 rounded-full border border-[#2E324D] text-xs text-[#A5A0B8] hover:text-[#FAF6EE] transition-colors"
             >
