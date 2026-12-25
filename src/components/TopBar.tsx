@@ -80,13 +80,21 @@ export function TopBar({
     };
   }, [nusachOpen, prayerOpen, sidebarOpen]);
 
+  const isKavana = activeView === 'shema-kavana';
+
   return (
-    <header className="no-print border-b border-parchment-200 dark:border-white/10 bg-parchment-50/95 dark:bg-[#141311]/95 backdrop-blur-md">
+    <header
+      className={`no-print ${
+        isKavana
+          ? 'bg-transparent'
+          : 'border-b border-parchment-200 dark:border-white/10 bg-parchment-50/95 dark:bg-[#141311]/95 backdrop-blur-md'
+      }`}
+    >
       <div
         ref={headerRef}
         className="mx-auto max-w-4xl px-4 py-3 flex items-center justify-between gap-2.5 sm:gap-3"
       >
-        {/* Left: Sidebar Menu + Nusach & Prayer switchers */}
+        {/* Left: Sidebar Menu + Nusach (& Prayer when not in Kavana view) */}
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <button
             type="button"
@@ -95,7 +103,11 @@ export function TopBar({
               setNusachOpen(false);
               setPrayerOpen(false);
             }}
-            className="h-9 w-9 shrink-0 rounded-xl border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] text-ink-900 dark:text-[#F1ECE2] flex items-center justify-center hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+            className={`h-9 w-9 shrink-0 rounded-xl border flex items-center justify-center transition-colors ${
+              isKavana
+                ? 'border-white/15 bg-white/5 text-[#F4EFE6] hover:bg-white/10'
+                : 'border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] text-ink-900 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
+            }`}
             aria-label="Open navigation menu"
             aria-expanded={sidebarOpen}
           >
@@ -109,15 +121,27 @@ export function TopBar({
                 setNusachOpen((o) => !o);
                 setPrayerOpen(false);
               }}
-              className="max-w-full flex items-center gap-1.5 rounded-lg px-2 py-1 text-left hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+              className={`max-w-full flex items-center gap-1.5 rounded-lg px-2 py-1 text-left transition-colors ${
+                isKavana
+                  ? 'hover:bg-white/10'
+                  : 'hover:bg-parchment-100 dark:hover:bg-white/10'
+              }`}
               aria-expanded={nusachOpen}
               aria-label="Select nusach"
             >
               <div className="min-w-0">
-                <div className="text-[11px] uppercase tracking-wider font-medium text-brass-600 dark:text-brass-500 leading-none">
+                <div
+                  className={`text-[11px] uppercase tracking-wider font-medium leading-none ${
+                    isKavana ? 'text-[#E5C158]' : 'text-brass-600 dark:text-brass-500'
+                  }`}
+                >
                   Nusach
                 </div>
-                <div className="flex items-center gap-1.5 font-semibold text-ink-900 dark:text-[#F1ECE2] min-w-0">
+                <div
+                  className={`flex items-center gap-1.5 font-semibold min-w-0 ${
+                    isKavana ? 'text-[#FAF6EE]' : 'text-ink-900 dark:text-[#F1ECE2]'
+                  }`}
+                >
                   <span
                     ref={nusachLabelRef}
                     style={{ fontSize: `${labelFontPx}px` }}
@@ -204,7 +228,8 @@ export function TopBar({
           </div>
 
           {/* Prayer Dropdown Selector */}
-          <div className="relative min-w-0">
+          {!isKavana && (
+            <div className="relative min-w-0">
           <button
             type="button"
             onClick={() => {
@@ -289,11 +314,13 @@ export function TopBar({
               </div>,
               document.body,
             )}
-          </div>
+            </div>
+          )}
         </div>
 
         {/* Right: Logo */}
-        <div className="flex items-center gap-2 shrink-0">
+        {!isKavana && (
+          <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => onChangeView('pray')}
@@ -303,7 +330,8 @@ export function TopBar({
           >
             <BookOpen className="h-4 w-4" strokeWidth={1.9} />
           </button>
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Left Slide-Over Sidebar */}

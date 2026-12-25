@@ -79,7 +79,13 @@ export default function App() {
           : 'min-h-screen flex flex-col'
       }
     >
-      <div className="no-print sticky top-0 z-30">
+      <div
+        className={`no-print z-30 ${
+          activeView === 'shema-kavana'
+            ? 'absolute top-0 left-0 right-0'
+            : 'sticky top-0'
+        }`}
+      >
         <TopBar
           settings={settings}
           activeView={activeView}
