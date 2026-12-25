@@ -280,11 +280,11 @@ export default function ShemaKavana() {
             <div className="text-2xl font-serif tracking-wide text-[#FAF6EE] text-right" dir="rtl">
               שְׁמַע יִשְׂרָאֵל{' '}
               <span className={`${kavanaMode ? 'text-[#F3D574]' : ''} ${kavanaMode && animationsOn ? 'inline-block animate-mystic-breath' : ''}`}>
-                יְ-הֹוָ-ה
+                ה׳
               </span>{' '}
               אֱ-לֹהֵינוּ{' '}
               <span className={`${kavanaMode ? 'text-[#F3D574]' : ''} ${kavanaMode && animationsOn ? 'inline-block animate-mystic-breath' : ''}`}>
-                יְ-הֹוָ-ה
+                ה׳
               </span>{' '}
               <span className={kavanaMode ? 'underline decoration-[#E5C158]/70 underline-offset-4' : ''}>
                 אֶחָֽד
