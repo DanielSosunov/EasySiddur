@@ -335,7 +335,7 @@ export default function ShemaKavana() {
                     <circle cx="130" cy="42" r="2" fill="#E5C158" opacity="0.8" />
                     <circle cx="130" cy="86" r="2" fill="#E5C158" opacity="0.8" />
                     <line x1="130" y1="12" x2="130" y2="102" stroke="#E5C158" strokeOpacity="0.65" strokeWidth="1.2" />
-                    {[18, 24, 30, 36].map((y, idx) => (
+                    {[14, 18, 22, 26, 30, 34, 38].map((y, idx) => (
                       <line key={idx} x1="126" y1={y} x2="134" y2={y} stroke="#E5C158" strokeOpacity="0.45" strokeWidth="1" />
                     ))}
                     <line x1="124" y1="95" x2="136" y2="95" stroke="#A5A0B8" strokeOpacity="0.6" strokeWidth="1.2" />
