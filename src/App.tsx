@@ -103,6 +103,31 @@ export default function App() {
       document.head.appendChild(meta);
     }
     meta.setAttribute('content', desc);
+
+    const canonicalUrl = `${window.location.origin}${targetPath}`;
+    let canonical = document.querySelector('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonical);
+    }
+    canonical.setAttribute('href', canonicalUrl);
+
+    const ogTags: [string, string][] = [
+      ['og:title', title],
+      ['og:description', desc],
+      ['og:url', canonicalUrl],
+      ['og:type', 'website'],
+    ];
+    for (const [property, content] of ogTags) {
+      let og = document.querySelector(`meta[property="${property}"]`);
+      if (!og) {
+        og = document.createElement('meta');
+        og.setAttribute('property', property);
+        document.head.appendChild(og);
+      }
+      og.setAttribute('content', content);
+    }
   }, [activeView, settings.prayer, activePrayer.titleEn, activePrayer.subtitle]);
 
   // Handle browser Back / Forward buttons
