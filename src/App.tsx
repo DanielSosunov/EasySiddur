@@ -7,7 +7,30 @@ import { TopBar } from './components/TopBar';
 import { getPrayer } from './data/prayers';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import type { FlashcardProgressMap } from './types/flashcard';
-import type { ReaderSettings } from './types/prayer';
+import type { PrayerId, ReaderSettings } from './types/prayer';
+
+const VALID_PRAYERS: PrayerId[] = ['birkat-hatorah', 'shema', 'ashrei', 'amidah', 'aleinu'];
+type ActiveView = 'pray' | 'study' | 'shema-kavana';
+
+function parseRoute(pathname: string): { view: ActiveView; prayer?: PrayerId } {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  if (clean === '/kabbalah/shema') return { view: 'shema-kavana' };
+  const prayMatch = clean.match(/^\/pray\/([^/]+)$/);
+  if (prayMatch && VALID_PRAYERS.includes(prayMatch[1] as PrayerId)) {
+    return { view: 'pray', prayer: prayMatch[1] as PrayerId };
+  }
+  const studyMatch = clean.match(/^\/study\/([^/]+)$/);
+  if (studyMatch && VALID_PRAYERS.includes(studyMatch[1] as PrayerId)) {
+    return { view: 'study', prayer: studyMatch[1] as PrayerId };
+  }
+  return { view: 'pray' };
+}
+
+function buildPath(view: ActiveView, prayer: PrayerId): string {
+  if (view === 'shema-kavana') return '/kabbalah/shema';
+  if (view === 'study') return `/study/${prayer}`;
+  return `/pray/${prayer}`;
+}
 import { buildFlashcardDeck, getDeckStats } from './utils/flashcards';
 
 const DEFAULT_SETTINGS: ReaderSettings = {
@@ -34,7 +57,7 @@ export default function App() {
     DEFAULT_SETTINGS,
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [activeView, setActiveView] = useState<'pray' | 'study' | 'shema-kavana'>('pray');
+  const [activeView, setActiveView] = useState<ActiveView>(() => parseRoute(window.location.pathname).view);
   const [flashcardProgress, setFlashcardProgress] = useLocalStorage<FlashcardProgressMap>(
     'siddur-learner-flashcards-v1',
     {},
@@ -44,6 +67,56 @@ export default function App() {
     () => getPrayer(settings.nusach, settings.prayer),
     [settings.nusach, settings.prayer],
   );
+
+  // Sync initial route prayer if present in URL
+  useEffect(() => {
+    const initial = parseRoute(window.location.pathname);
+    if (initial.prayer && initial.prayer !== settings.prayer) {
+      setSettings((prev) => ({ ...prev, prayer: initial.prayer! }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Sync URL & document title/description when view or prayer changes
+  useEffect(() => {
+    const targetPath = buildPath(activeView, settings.prayer);
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState(null, '', targetPath);
+    }
+
+    const title =
+      activeView === 'shema-kavana'
+        ? 'Shema Declaration (Kabbalah) — Easy Siddur'
+        : activeView === 'study'
+          ? `Study ${activePrayer.titleEn} — Easy Siddur`
+          : `${activePrayer.titleEn} — Easy Siddur`;
+    document.title = title;
+
+    const desc =
+      activeView === 'shema-kavana'
+        ? 'Guided Shema Yisrael kavana with posture, 3D Echad map, and Baruch Shem meditation.'
+        : `${activePrayer.titleEn} (${activePrayer.subtitle}) with Hebrew, transliteration, and English.`;
+    let meta = document.querySelector('meta[name="description"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.setAttribute('name', 'description');
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute('content', desc);
+  }, [activeView, settings.prayer, activePrayer.titleEn, activePrayer.subtitle]);
+
+  // Handle browser Back / Forward buttons
+  useEffect(() => {
+    const onPopState = () => {
+      const parsed = parseRoute(window.location.pathname);
+      setActiveView(parsed.view);
+      if (parsed.prayer) {
+        setSettings((prev) => ({ ...prev, prayer: parsed.prayer! }));
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [setSettings]);
 
   const dueCount = useMemo(() => {
     const deck = buildFlashcardDeck(activePrayer);
