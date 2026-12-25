@@ -16,6 +16,7 @@ const ROUTES = [
   '/study/amidah',
   '/study/aleinu',
   '/kabbalah/shema',
+  '/kabbalah/hitbodedut',
   '/settings',
 ];
 

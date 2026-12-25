@@ -6,9 +6,9 @@ import type { NusachId, PrayerId, ReaderSettings } from '../types/prayer';
 
 interface TopBarProps {
   settings: ReaderSettings;
-  activeView: 'pray' | 'study' | 'shema-kavana' | 'settings';
+  activeView: 'pray' | 'study' | 'shema-kavana' | 'hitbodedut' | 'settings';
   dueCount?: number;
-  onChangeView: (view: 'pray' | 'study' | 'shema-kavana' | 'settings') => void;
+  onChangeView: (view: 'pray' | 'study' | 'shema-kavana' | 'hitbodedut' | 'settings') => void;
   onChangeNusach: (nusach: NusachId) => void;
   onChangePrayer: (prayer: PrayerId) => void;
 }
@@ -421,7 +421,7 @@ export function TopBar({
                     onClick={() => setKabbalahOpen((o) => !o)}
                     aria-expanded={kabbalahOpen}
                     className={`w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
-                      activeView === 'shema-kavana'
+                      activeView === 'shema-kavana' || activeView === 'hitbodedut'
                         ? 'text-brass-600 dark:text-[#E2B869] bg-brass-500/10'
                         : 'text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
                     }`}
@@ -452,6 +452,20 @@ export function TopBar({
                         }`}
                       >
                         Shema Declaration
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onChangeView('hitbodedut');
+                          setSidebarOpen(false);
+                        }}
+                        className={`w-full flex items-center rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
+                          activeView === 'hitbodedut'
+                            ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-white'
+                            : 'text-ink-700 dark:text-white/80 hover:bg-parchment-100 dark:hover:bg-white/10'
+                        }`}
+                      >
+                        Hitbodedut (Personal Prayer)
                       </button>
                     </div>
                   )}
