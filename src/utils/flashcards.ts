@@ -5,23 +5,168 @@ import type {
   ReviewRating,
   DeckStats,
 } from '../types/flashcard';
-import type { Prayer } from '../types/prayer';
+import type { Prayer, PrayerSection, SegmentCondition, SpecialDay } from '../types/prayer';
+import { isConditionActive, isRegularWeekdayCondition, SPECIAL_DAY_OPTIONS } from './conditions';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_EASE = 2.5;
 const MIN_EASE = 1.3;
 
+export const INSERTION_FILTER_PREFIX = 'insertion:';
+
+function matchesInsertionDay(
+  sectionWhen: SegmentCondition | undefined,
+  segmentWhen: SegmentCondition | undefined,
+  day: SpecialDay | 'all',
+): boolean {
+  if (day === 'none') return false;
+  if (day === 'all') {
+    return (
+      (sectionWhen !== undefined && !isRegularWeekdayCondition(sectionWhen)) ||
+      (segmentWhen !== undefined && !isRegularWeekdayCondition(segmentWhen))
+    );
+  }
+  const sectionIsInsertion =
+    sectionWhen !== undefined &&
+    !isRegularWeekdayCondition(sectionWhen) &&
+    isConditionActive(sectionWhen, 'winter', day);
+  if (sectionIsInsertion) {
+    return isConditionActive(segmentWhen, 'winter', day);
+  }
+  return (
+    segmentWhen !== undefined &&
+    !isRegularWeekdayCondition(segmentWhen) &&
+    isConditionActive(segmentWhen, 'winter', day)
+  );
+}
+
+export function prayerHasSpecialInsertions(prayer: Prayer): boolean {
+  return prayer.sections.some(
+    (sec) =>
+      (sec.when !== undefined && !isRegularWeekdayCondition(sec.when)) ||
+      sec.segments.some(
+        (seg) => seg.when !== undefined && !isRegularWeekdayCondition(seg.when),
+      ),
+  );
+}
+
+export function getWeekdaySections(prayer: Prayer): PrayerSection[] {
+  return prayer.sections.filter((sec) => isRegularWeekdayCondition(sec.when));
+}
+
+export function getDefaultStudyFilter(prayer: Prayer): string {
+  return prayerHasSpecialInsertions(prayer) ? 'weekday' : 'all';
+}
+
+export interface StudyInsertionOption {
+  id: string;
+  label: string;
+}
+
+export function getAvailableInsertionOptions(prayer: Prayer): StudyInsertionOption[] {
+  if (!prayerHasSpecialInsertions(prayer)) return [];
+
+  const options: StudyInsertionOption[] = [
+    { id: `${INSERTION_FILTER_PREFIX}all`, label: 'All Insertions' },
+  ];
+
+  for (const opt of SPECIAL_DAY_OPTIONS) {
+    if (opt.id === 'none') continue;
+    const hasMatches = prayer.sections.some((sec) =>
+      sec.segments.some(
+        (seg) => seg.words.length > 0 && matchesInsertionDay(sec.when, seg.when, opt.id),
+      ),
+    );
+    if (hasMatches) {
+      options.push({ id: `${INSERTION_FILTER_PREFIX}${opt.id}`, label: opt.label });
+    }
+  }
+
+  return options;
+}
+
+export function getInsertionInfo(
+  prayer: Prayer,
+  day: Exclude<SpecialDay, 'none'>,
+): { sectionIds: string[]; locationLabel: string; previewHe: string } {
+  const sectionIds: string[] = [];
+  const sectionLabels: string[] = [];
+  let previewHe = '';
+
+  for (const sec of prayer.sections) {
+    let matchedSection = false;
+    for (const seg of sec.segments) {
+      if (seg.words.length > 0 && matchesInsertionDay(sec.when, seg.when, day)) {
+        if (!matchedSection) {
+          sectionIds.push(sec.id);
+          sectionLabels.push(sec.shortLabel ?? sec.titleEn);
+          matchedSection = true;
+        }
+        if (!previewHe) {
+          previewHe = seg.words
+            .slice(0, 3)
+            .map((w) => w.he)
+            .join(' ');
+        }
+      }
+    }
+  }
+
+  const locationLabel =
+    sectionLabels.length === 0
+      ? ''
+      : sectionLabels.length <= 2
+        ? `In ${sectionLabels.join(' & ')}`
+        : `Across ${sectionLabels.length} sections (${sectionLabels.slice(0, 2).join(', ')}…)`;
+
+  return { sectionIds, locationLabel, previewHe };
+}
+
+export function getStudyFilterLabel(prayer: Prayer, filterId?: string): string | null {
+  if (!filterId || filterId === 'all') return null;
+  if (filterId === 'weekday') return 'Regular Weekday';
+  if (filterId.startsWith(INSERTION_FILTER_PREFIX)) {
+    const day = filterId.slice(INSERTION_FILTER_PREFIX.length);
+    if (day === 'all') return 'All Insertions';
+    return SPECIAL_DAY_OPTIONS.find((o) => o.id === day)?.label ?? null;
+  }
+  return prayer.sections.find((s) => s.id === filterId)?.titleEn ?? null;
+}
+
 /**
- * Extract and deduplicate all unique words from a prayer (optionally filtered by sectionId).
+ * Extract and deduplicate all unique words from a prayer.
+ * `filterId` can be:
+ * - `'all'` or `undefined`: all sections and all segments (including all insertions)
+ * - `'weekday'`: regular weekday text (base + summer + winter + regular-only)
+ * - `'insertion:all'` or `'insertion:<SpecialDay>'`: only the matching insertion segments
+ * - a section ID: segments in that section (filtered to regular weekday if the section is regular)
  */
-export function buildFlashcardDeck(prayer: Prayer, sectionId?: string): Flashcard[] {
+export function buildFlashcardDeck(prayer: Prayer, filterId?: string): Flashcard[] {
   const seen = new Set<string>();
   const cards: Flashcard[] = [];
+  const isInsertionFilter = Boolean(filterId?.startsWith(INSERTION_FILTER_PREFIX));
+  const insertionDay = isInsertionFilter
+    ? (filterId!.slice(INSERTION_FILTER_PREFIX.length) as SpecialDay | 'all')
+    : null;
+  const isWeekdayOnly = filterId === 'weekday';
+  const targetSectionId =
+    filterId && filterId !== 'all' && filterId !== 'weekday' && !isInsertionFilter
+      ? filterId
+      : undefined;
 
   for (const section of prayer.sections) {
-    if (sectionId && section.id !== sectionId) continue;
+    if (targetSectionId && section.id !== targetSectionId) continue;
+    if (isWeekdayOnly && !isRegularWeekdayCondition(section.when)) continue;
 
     for (const segment of section.segments) {
+      if (isWeekdayOnly && !isRegularWeekdayCondition(segment.when)) continue;
+      if (targetSectionId && isRegularWeekdayCondition(section.when)) {
+        if (!isRegularWeekdayCondition(segment.when)) continue;
+      }
+      if (insertionDay && !matchesInsertionDay(section.when, segment.when, insertionDay)) {
+        continue;
+      }
+
       for (const word of segment.words) {
         const key = word.he.trim();
         if (!key || seen.has(key)) continue;

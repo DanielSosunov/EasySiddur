@@ -1,15 +1,17 @@
-import { BookOpen, ChevronDown, Gamepad2, GraduationCap, HeartHandshake, Menu, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { BookOpen, ChevronDown, ExternalLink, Gamepad2, GraduationCap, HeartHandshake, LayoutGrid, Map as MapIcon, Menu, MessageCircleHeart, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { NUSACH_OPTIONS, PRAYER_OPTIONS } from '../data/metadata';
 import type { PrayerId, ReaderSettings } from '../types/prayer';
 
 export type AppView = 'pray' | 'study' | 'game-amidah' | 'shema-kavana' | 'hitbodedut' | 'settings';
+export type AmidahViewMode = 'map' | 'list';
 
 interface TopBarProps {
   settings: ReaderSettings;
   activeView: AppView;
-  dueCount?: number;
+  amidahViewMode?: AmidahViewMode;
+  onChangeAmidahViewMode?: (mode: AmidahViewMode) => void;
   onChangeView: (view: AppView) => void;
   onChangePrayer: (prayer: PrayerId) => void;
 }
@@ -20,13 +22,12 @@ const MIN_LABEL_FONT_PX = 10;
 export function TopBar({
   settings,
   activeView,
-  dueCount = 0,
+  amidahViewMode = 'map',
+  onChangeAmidahViewMode,
   onChangeView,
   onChangePrayer,
 }: TopBarProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [kabbalahOpen, setKabbalahOpen] = useState(false);
-  const [tzedakahOpen, setTzedakahOpen] = useState(false);
   const [prayerOpen, setPrayerOpen] = useState(false);
   const [labelFontPx, setLabelFontPx] = useState(DEFAULT_LABEL_FONT_PX);
 
@@ -79,6 +80,7 @@ export function TopBar({
   }, [prayerOpen, sidebarOpen]);
 
   const isKavana = activeView === 'shema-kavana' || activeView === 'hitbodedut';
+  const isGameMap = activeView === 'game-amidah' && amidahViewMode === 'map';
   const showPrayerSelector = !isKavana && activeView !== 'game-amidah';
 
   return (
@@ -86,14 +88,18 @@ export function TopBar({
       className={`no-print ${
         isKavana
           ? 'bg-transparent'
-          : 'border-b border-parchment-200 dark:border-white/10 bg-parchment-50/95 dark:bg-[#141311]/95 backdrop-blur-md'
+          : isGameMap
+            ? 'bg-parchment-50/90 dark:bg-[#141311]/90 backdrop-blur-md'
+            : 'border-b border-parchment-200 dark:border-white/10 bg-parchment-50/95 dark:bg-[#141311]/95 backdrop-blur-md'
       }`}
     >
       <div
         ref={headerRef}
-        className="mx-auto max-w-4xl px-4 py-3 flex items-center justify-between gap-2.5 sm:gap-3"
+        className={`mx-auto flex items-center justify-between gap-2.5 sm:gap-3 ${
+          isGameMap ? 'max-w-5xl px-3 sm:px-4 py-2.5' : 'max-w-4xl px-4 py-3'
+        }`}
       >
-        {/* Left: Sidebar Menu + Nusach (& Prayer when not in Kavana view) */}
+        {/* Left: Menu Button (+ Map/List in Game Map mode, or Nusach & Prayer otherwise) */}
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <button
             type="button"
@@ -112,32 +118,57 @@ export function TopBar({
             <Menu className="h-4 w-4" />
           </button>
 
-          <div className="relative min-w-0">
-            <div className="max-w-full flex items-center gap-1.5 rounded-lg px-2 py-1 text-left">
-              <div className="min-w-0">
-                <div
-                  className={`text-[11px] uppercase tracking-wider font-medium leading-none ${
-                    isKavana ? 'text-[#E5C158]' : 'text-brass-600 dark:text-brass-500'
-                  }`}
-                >
-                  Nusach
-                </div>
-                <div
-                  className={`flex items-center gap-1.5 font-semibold min-w-0 ${
-                    isKavana ? 'text-[#FAF6EE]' : 'text-ink-900 dark:text-[#F1ECE2]'
-                  }`}
-                >
-                  <span
-                    ref={nusachLabelRef}
-                    style={{ fontSize: `${labelFontPx}px` }}
-                    className="truncate"
+          {isGameMap ? (
+            <div
+              role="group"
+              aria-label="Amidah view mode"
+              className="inline-flex items-center gap-0.5 rounded-xl border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] p-0.5 shadow-sm"
+            >
+              <button
+                type="button"
+                onClick={() => onChangeAmidahViewMode?.('map')}
+                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-[#1C1A17] transition-colors"
+              >
+                <MapIcon className="h-3.5 w-3.5" />
+                <span>Map</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeAmidahViewMode?.('list')}
+                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-ink-600 dark:text-white/75 hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+                <span>List</span>
+              </button>
+            </div>
+          ) : (
+            <div className="relative min-w-0">
+              <div className="max-w-full flex items-center gap-1.5 rounded-lg px-2 py-1 text-left">
+                <div className="min-w-0">
+                  <div
+                    className={`text-[11px] uppercase tracking-wider font-medium leading-none ${
+                      isKavana ? 'text-[#E5C158]' : 'text-brass-600 dark:text-brass-500'
+                    }`}
                   >
-                    {activeNusach.label}
-                  </span>
+                    Nusach
+                  </div>
+                  <div
+                    className={`flex items-center gap-1.5 font-semibold min-w-0 ${
+                      isKavana ? 'text-[#FAF6EE]' : 'text-ink-900 dark:text-[#F1ECE2]'
+                    }`}
+                  >
+                    <span
+                      ref={nusachLabelRef}
+                      style={{ fontSize: `${labelFontPx}px` }}
+                      className="truncate"
+                    >
+                      {activeNusach.label}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
+          )}
 
           {/* Prayer Dropdown Selector */}
           {showPrayerSelector && (
@@ -229,19 +260,30 @@ export function TopBar({
           )}
         </div>
 
-        {/* Right: Logo */}
-        {!isKavana && (
-          <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => onChangeView('pray')}
-            className="h-9 w-9 shrink-0 rounded-xl bg-ink-900 dark:bg-brass-500 text-parchment-50 flex items-center justify-center shadow-sm hover:opacity-90 transition-opacity"
-            aria-label="Easy Siddur Home"
-            title="Easy Siddur"
-          >
-            <BookOpen className="h-4 w-4" strokeWidth={1.9} />
-          </button>
+        {/* Right: Nusach in Game Map mode, or Logo in normal views */}
+        {isGameMap ? (
+          <div className="text-right min-w-0 shrink-0">
+            <div className="text-[10px] uppercase tracking-wider font-medium text-brass-600 dark:text-brass-500 leading-none">
+              Nusach
+            </div>
+            <div className="text-xs sm:text-sm font-semibold text-ink-900 dark:text-[#F1ECE2] truncate mt-0.5">
+              {activeNusach.label}
+            </div>
           </div>
+        ) : (
+          !isKavana && (
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => onChangeView('pray')}
+                className="h-9 w-9 shrink-0 rounded-xl bg-ink-900 dark:bg-brass-500 text-parchment-50 flex items-center justify-center shadow-sm hover:opacity-90 transition-opacity"
+                aria-label="Easy Siddur Home"
+                title="Easy Siddur"
+              >
+                <BookOpen className="h-4 w-4" strokeWidth={1.9} />
+              </button>
+            </div>
+          )
         )}
       </div>
 
@@ -301,27 +343,14 @@ export function TopBar({
                     onChangeView('study');
                     setSidebarOpen(false);
                   }}
-                  className={`w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                  className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
                     activeView === 'study'
                       ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-white'
                       : 'text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
                   }`}
                 >
-                  <span className="flex items-center gap-3">
-                    <GraduationCap className="h-4 w-4" />
-                    <span>Study</span>
-                  </span>
-                  {dueCount > 0 && (
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                        activeView === 'study'
-                          ? 'bg-white/20 text-white'
-                          : 'bg-brass-500/15 text-brass-700 dark:text-brass-300'
-                      }`}
-                    >
-                      {dueCount}
-                    </span>
-                  )}
+                  <GraduationCap className="h-4 w-4" />
+                  <span>Study</span>
                 </button>
 
                 <button
@@ -342,101 +371,49 @@ export function TopBar({
 
                 <div className="my-2 border-t border-parchment-200 dark:border-white/10" />
 
-                {/* Kabbalah Dropdown */}
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => setKabbalahOpen((o) => !o)}
-                    aria-expanded={kabbalahOpen}
-                    className={`w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
-                      activeView === 'shema-kavana' || activeView === 'hitbodedut'
-                        ? 'text-brass-600 dark:text-[#E2B869] bg-brass-500/10'
-                        : 'text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
-                    }`}
-                  >
-                    <span className="flex items-center gap-3">
-                      <Sparkles className="h-4 w-4" />
-                      <span>Kabbalah</span>
-                    </span>
-                    <ChevronDown
-                      className={`h-4 w-4 opacity-60 transition-transform ${
-                        kabbalahOpen ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChangeView('shema-kavana');
+                    setSidebarOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors ${
+                    activeView === 'shema-kavana'
+                      ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-white'
+                      : 'text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
+                  }`}
+                >
+                  <Sparkles className="h-4 w-4 shrink-0" />
+                  <span>Kabbalah - Shema Declaration</span>
+                </button>
 
-                  {kabbalahOpen && (
-                    <div className="mt-1 pl-7 space-y-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onChangeView('shema-kavana');
-                          setSidebarOpen(false);
-                        }}
-                        className={`w-full flex items-center rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
-                          activeView === 'shema-kavana'
-                            ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-white'
-                            : 'text-ink-700 dark:text-white/80 hover:bg-parchment-100 dark:hover:bg-white/10'
-                        }`}
-                      >
-                        Shema Declaration
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onChangeView('hitbodedut');
-                          setSidebarOpen(false);
-                        }}
-                        className={`w-full flex items-center rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
-                          activeView === 'hitbodedut'
-                            ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-white'
-                            : 'text-ink-700 dark:text-white/80 hover:bg-parchment-100 dark:hover:bg-white/10'
-                        }`}
-                      >
-                        Hitbodedut (Personal Prayer)
-                      </button>
-                    </div>
-                  )}
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChangeView('hitbodedut');
+                    setSidebarOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors ${
+                    activeView === 'hitbodedut'
+                      ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-white'
+                      : 'text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
+                  }`}
+                >
+                  <MessageCircleHeart className="h-4 w-4 shrink-0" />
+                  <span>Hitbodedut (Personal Prayer)</span>
+                </button>
 
-                {/* Tzedakah Dropdown */}
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => setTzedakahOpen((o) => !o)}
-                    aria-expanded={tzedakahOpen}
-                    className="w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
-                  >
-                    <span className="flex items-center gap-3">
-                      <HeartHandshake className="h-4 w-4" />
-                      <span>Tzedakah</span>
-                    </span>
-                    <ChevronDown
-                      className={`h-4 w-4 opacity-60 transition-transform ${
-                        tzedakahOpen ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </button>
-
-                  {tzedakahOpen && (
-                    <div className="mt-1 pl-7 space-y-1">
-                      <a
-                        href="https://mitzvahalert.org"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => setSidebarOpen(false)}
-                        className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-ink-700 dark:text-white/80 hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
-                      >
-                        <img
-                          src="https://www.google.com/s2/favicons?domain=mitzvahalert.org&sz=64"
-                          alt="Mitzvah Alert logo"
-                          className="h-4 w-4 rounded-sm shrink-0"
-                        />
-                        <span>Mitzvah Alert</span>
-                      </a>
-                    </div>
-                  )}
-                </div>
+                <a
+                  href="https://mitzvahalert.org"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setSidebarOpen(false)}
+                  className="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+                >
+                  <HeartHandshake className="h-4 w-4 shrink-0" />
+                  <span>Tzedakah (Mitzvah Alert)</span>
+                  <ExternalLink className="h-3.5 w-3.5 opacity-50 ml-auto shrink-0" aria-hidden="true" />
+                </a>
 
                 <div className="my-2 border-t border-parchment-200 dark:border-white/10" />
 

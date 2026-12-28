@@ -58,3 +58,35 @@
     border-color: #d4d4d4 !important;
   }
 }
+
+/* Amidah arrival burst animations */
+@keyframes amidah-shockwave {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(3.2);
+    opacity: 0;
+  }
+}
+
+@keyframes amidah-burst-spark {
+  0% {
+    transform: translate(0px, 0px) scale(1.2);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--tx, 18px), var(--ty, -18px)) scale(0.2);
+    opacity: 0;
+  }
+}
+
+.animate-amidah-shockwave {
+  transform-origin: 0px 0px;
+  animation: amidah-shockwave 0.7s ease-out forwards;
+}
+
+.animate-amidah-spark {
+  animation: amidah-burst-spark 0.65s ease-out forwards;
+}

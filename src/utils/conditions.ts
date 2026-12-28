@@ -1,5 +1,26 @@
 import type { SeasonOption, SegmentCondition, SpecialDay } from '../types/prayer';
 
+export const SPECIAL_DAY_OPTIONS: { id: SpecialDay; label: string }[] = [
+  { id: 'none', label: 'Regular Weekday' },
+  { id: 'motzaei-shabbat', label: 'Motzaei Shabbat (Havdalah)' },
+  { id: 'rosh-chodesh', label: 'Rosh Chodesh (Ya’aleh V’yavo)' },
+  { id: 'chol-pesach', label: 'Chol HaMoed Pesach' },
+  { id: 'chol-sukkot', label: 'Chol HaMoed Sukkot' },
+  { id: 'chanukah', label: 'Chanukah (Al HaNissim)' },
+  { id: 'purim', label: 'Purim (Al HaNissim)' },
+  { id: 'fast-day', label: 'Fast Day (Aneinu)' },
+  { id: 'aseret-yemei', label: 'Ten Days of Repentance' },
+];
+
+/**
+ * Regular weekday study keeps unconditional text plus both summer and winter variations,
+ * excluding holiday / fast-day / Motzaei Shabbat / Ten Days of Repentance insertions.
+ */
+export function isRegularWeekdayCondition(when: SegmentCondition | undefined): boolean {
+  if (!when) return true;
+  return when === 'summer' || when === 'winter' || when === 'regular-only';
+}
+
 export function isConditionActive(
   when: SegmentCondition | undefined,
   season: SeasonOption,

@@ -1,5 +1,6 @@
 import { Calendar, CloudRain, Sun } from 'lucide-react';
 import type { Prayer, SeasonOption, SpecialDay } from '../types/prayer';
+import { SPECIAL_DAY_OPTIONS } from '../utils/conditions';
 
 interface AmidahOptionsBarProps {
   prayer: Prayer;
@@ -8,18 +9,6 @@ interface AmidahOptionsBarProps {
   onChangeSeason: (season: SeasonOption) => void;
   onChangeSpecialDay: (day: SpecialDay) => void;
 }
-
-const SPECIAL_DAY_OPTIONS: { id: SpecialDay; label: string }[] = [
-  { id: 'none', label: 'Regular Weekday' },
-  { id: 'motzaei-shabbat', label: 'Motzaei Shabbat (Havdalah)' },
-  { id: 'rosh-chodesh', label: 'Rosh Chodesh (Ya’aleh V’yavo)' },
-  { id: 'chol-pesach', label: 'Chol HaMoed Pesach' },
-  { id: 'chol-sukkot', label: 'Chol HaMoed Sukkot' },
-  { id: 'chanukah', label: 'Chanukah (Al HaNissim)' },
-  { id: 'purim', label: 'Purim (Al HaNissim)' },
-  { id: 'fast-day', label: 'Fast Day (Aneinu)' },
-  { id: 'aseret-yemei', label: 'Ten Days of Repentance' },
-];
 
 export function AmidahOptionsBar({
   prayer,

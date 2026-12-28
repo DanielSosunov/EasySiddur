@@ -1,18 +1,18 @@
 import { Sparkles, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AmidahGame } from './components/AmidahGame';
 import { FlashcardSession } from './components/FlashcardSession';
 import Hitbodedut from './components/Hitbodedut';
-import { MemorizeAmidahGame } from './components/MemorizeAmidahGame';
 import { PrayerReader } from './components/PrayerReader';
 import { SettingsPage } from './components/SettingsPage';
 import { ShareStoryModal, type ShareMilestone } from './components/ShareStoryModal';
 import ShemaKavana from './components/ShemaKavana';
-import { TopBar, type AppView } from './components/TopBar';
+import { TopBar, type AmidahViewMode, type AppView } from './components/TopBar';
 import { getPrayer } from './data/prayers';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import type { FlashcardProgressMap } from './types/flashcard';
-import type { PrayerId, ReaderSettings } from './types/prayer';
-import { buildFlashcardDeck, getDeckStats } from './utils/flashcards';
+import type { PrayerId, ReaderSettings, SpecialDay } from './types/prayer';
+import { getDefaultStudyFilter, getStudyFilterLabel } from './utils/flashcards';
 import { getStreakSummary, toLocalDateKey } from './utils/studyStreak';
 
 const VALID_PRAYERS: PrayerId[] = ['birkat-hatorah', 'shema', 'ashrei', 'amidah', 'aleinu'];
@@ -105,6 +105,7 @@ export default function App() {
     DEFAULT_SETTINGS,
   );
   const [activeView, setActiveView] = useState<AppView>(() => initialRoute.view);
+  const [amidahViewMode, setAmidahViewMode] = useState<AmidahViewMode>('map');
   const [studySectionId, setStudySectionId] = useState<string | undefined>(
     () => initialRoute.section,
   );
@@ -168,7 +169,7 @@ export default function App() {
 
     const targetPath = buildPath(activeView, settings.prayer);
     const params = new URLSearchParams(window.location.search);
-    if (activeView === 'study' && studySectionId && studySectionId !== 'all') {
+    if (activeView === 'study' && studySectionId) {
       params.set('section', studySectionId);
     } else {
       params.delete('section');
@@ -303,12 +304,6 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, [setSettings]);
 
-  const dueCount = useMemo(() => {
-    const deck = buildFlashcardDeck(activePrayer);
-    const stats = getDeckStats(deck, flashcardProgress);
-    return stats.newCount + stats.dueCount;
-  }, [activePrayer, flashcardProgress]);
-
   useEffect(() => {
     document.documentElement.classList.toggle('dark', settings.darkMode);
   }, [settings.darkMode]);
@@ -352,8 +347,11 @@ export default function App() {
     setActiveView('study');
   };
 
-  const handleReadAmidahSection = (sectionId: string) => {
-    updateSettings({ prayer: 'amidah' });
+  const handleReadAmidahSection = (sectionId: string, specialDay?: SpecialDay) => {
+    updateSettings({
+      prayer: 'amidah',
+      ...(specialDay ? { specialDay } : {}),
+    });
     setScrollTargetSection(sectionId);
     setActiveView('pray');
   };
@@ -361,12 +359,8 @@ export default function App() {
   const welcomeBannerText = useMemo(() => {
     if (!showShareWelcome) return null;
     if (activeView === 'study') {
-      const matchedSection = studySectionId
-        ? activePrayer.sections.find((s) => s.id === studySectionId)
-        : undefined;
-      const targetName = matchedSection
-        ? matchedSection.titleEn
-        : activePrayer.titleEn;
+      const targetName =
+        getStudyFilterLabel(activePrayer, studySectionId) ?? activePrayer.titleEn;
       return `Welcome to Easy Siddur — tap the card below to study ${targetName} with pronunciation & meaning. No account required.`;
     }
     if (activeView === 'game-amidah') {
@@ -393,7 +387,8 @@ export default function App() {
         <TopBar
           settings={settings}
           activeView={activeView}
-          dueCount={dueCount}
+          amidahViewMode={amidahViewMode}
+          onChangeAmidahViewMode={setAmidahViewMode}
           onChangeView={(nextView) => {
             if (nextView !== 'pray') setScrollTargetSection(null);
             setActiveView(nextView);
@@ -443,11 +438,13 @@ export default function App() {
       ) : activeView === 'hitbodedut' ? (
         <Hitbodedut />
       ) : activeView === 'game-amidah' ? (
-        <MemorizeAmidahGame
+        <AmidahGame
           prayer={amidahPrayer}
           settings={settings}
           progressMap={flashcardProgress}
           streakSummary={streakSummary}
+          viewMode={amidahViewMode}
+          onChangeViewMode={setAmidahViewMode}
           onStudySection={handleStudyAmidahSection}
           onReadSection={handleReadAmidahSection}
           onShareMilestone={setShareMilestone}
@@ -474,7 +471,9 @@ export default function App() {
           initialSectionId={studySectionId}
           streakDays={streakSummary.currentStreak}
           onChangeSection={(nextId) =>
-            setStudySectionId(nextId === 'all' ? undefined : nextId)
+            setStudySectionId(
+              nextId === getDefaultStudyFilter(activePrayer) ? undefined : nextId,
+            )
           }
           onCardRated={recordStudyDay}
           onOpenAmidahGame={() => setActiveView('game-amidah')}

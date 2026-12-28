@@ -23,8 +23,14 @@ import {
   buildFlashcardDeck,
   buildStudyQueue,
   formatIntervalPreview,
+  getAvailableInsertionOptions,
   getDeckStats,
+  getDefaultStudyFilter,
   getSectionStudyStats,
+  getStudyFilterLabel,
+  getWeekdaySections,
+  INSERTION_FILTER_PREFIX,
+  prayerHasSpecialInsertions,
   scheduleCard,
 } from '../utils/flashcards';
 import { formatHebrew, stripNikud } from '../utils/hebrew';
@@ -101,10 +107,21 @@ export function FlashcardSession({
   onResetDeck,
   onBackToReader,
 }: FlashcardSessionProps) {
+  const hasSpecialInsertions = useMemo(() => prayerHasSpecialInsertions(prayer), [prayer]);
+  const weekdaySections = useMemo(() => getWeekdaySections(prayer), [prayer]);
+  const insertionOptions = useMemo(() => getAvailableInsertionOptions(prayer), [prayer]);
+  const defaultFilter = getDefaultStudyFilter(prayer);
+
   const resolveSectionId = useCallback(
-    (candidate?: string) =>
-      candidate && prayer.sections.some((sec) => sec.id === candidate) ? candidate : 'all',
-    [prayer.sections],
+    (candidate?: string) => {
+      if (!candidate) return defaultFilter;
+      if (candidate === 'all') return 'all';
+      if (candidate === 'weekday' && hasSpecialInsertions) return 'weekday';
+      if (insertionOptions.some((opt) => opt.id === candidate)) return candidate;
+      if (weekdaySections.some((sec) => sec.id === candidate)) return candidate;
+      return defaultFilter;
+    },
+    [defaultFilter, hasSpecialInsertions, insertionOptions, weekdaySections],
   );
 
   const [selectedSectionId, setSelectedSectionId] = useState<string>(() =>
@@ -133,11 +150,7 @@ export function FlashcardSession({
   }, [initialSectionId, resolveSectionId]);
 
   const fullDeck = useMemo(
-    () =>
-      buildFlashcardDeck(
-        prayer,
-        selectedSectionId === 'all' ? undefined : selectedSectionId,
-      ),
+    () => buildFlashcardDeck(prayer, selectedSectionId),
     [prayer, selectedSectionId],
   );
 
@@ -152,14 +165,11 @@ export function FlashcardSession({
   );
 
   const activeSection = useMemo(
-    () =>
-      selectedSectionId === 'all'
-        ? undefined
-        : prayer.sections.find((sec) => sec.id === selectedSectionId),
-    [prayer.sections, selectedSectionId],
+    () => weekdaySections.find((sec) => sec.id === selectedSectionId),
+    [weekdaySections, selectedSectionId],
   );
 
-  // Initialize or rebuild queue when prayer or section filter changes
+  // Initialize or rebuild queue when prayer or section/insertion filter changes
   useEffect(() => {
     const initialQueue = buildStudyQueue(fullDeck, progressMap);
     setQueue(initialQueue);
@@ -315,9 +325,11 @@ export function FlashcardSession({
 
   const triggerShare = () => {
     if (!onShareMilestone) return;
+    const isInsertion = selectedSectionId.startsWith(INSERTION_FILTER_PREFIX);
+    const insertionLabel = isInsertion ? getStudyFilterLabel(prayer, selectedSectionId) : null;
     const cleanSectionTitle = activeSection
       ? activeSection.titleEn.replace(/^\d+\.\s*/, '').replace(/\s*\([^)]*\)$/, '').trim()
-      : null;
+      : insertionLabel;
     const englishHeadline = cleanSectionTitle
       ? `Studied ${cleanSectionTitle} (${prayer.id === 'amidah' ? 'Amidah' : prayer.titleEn})`
       : `Studied ${prayer.titleEn}`;
@@ -325,9 +337,10 @@ export function FlashcardSession({
       activeSection ? activeSection.titleHe : prayer.titleHe,
       settings.showNikud,
     );
-    const hebrewSubtitle = activeSection
-      ? formatHebrew(prayer.id === 'amidah' ? 'עֲמִידָה' : prayer.titleHe, settings.showNikud)
-      : undefined;
+    const hebrewSubtitle =
+      activeSection || insertionLabel
+        ? formatHebrew(prayer.id === 'amidah' ? 'עֲמִידָה' : prayer.titleHe, settings.showNikud)
+        : undefined;
     const studiedCount = sectionStats.studiedCount;
     const pct =
       sectionStats.total > 0 ? Math.round((studiedCount / sectionStats.total) * 100) : 0;
@@ -361,7 +374,7 @@ export function FlashcardSession({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-          {prayer.sections.length > 1 && (
+          {(prayer.sections.length > 1 || insertionOptions.length > 0) && (
             <select
               value={selectedSectionId}
               onChange={(e) => {
@@ -369,15 +382,40 @@ export function FlashcardSession({
                 setSelectedSectionId(nextId);
                 onChangeSection?.(nextId);
               }}
-              aria-label="Filter by section"
+              aria-label="Filter by section or insertion"
               className="max-w-full rounded-lg border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] px-2.5 py-1.5 text-xs font-medium text-ink-800 dark:text-[#F1ECE2] focus:outline-none focus:ring-2 focus:ring-brass-500/40"
             >
-              <option value="all">All Sections ({prayer.sections.length})</option>
-              {prayer.sections.map((sec) => (
-                <option key={sec.id} value={sec.id}>
-                  {sec.shortLabel ?? sec.titleEn}
-                </option>
-              ))}
+              {hasSpecialInsertions ? (
+                <>
+                  <option value="weekday">
+                    Regular Weekday ({weekdaySections.length} sections)
+                  </option>
+                  <option value="all">All (Weekday + Insertions)</option>
+                  <optgroup label="Weekday Sections">
+                    {weekdaySections.map((sec) => (
+                      <option key={sec.id} value={sec.id}>
+                        {sec.shortLabel ?? sec.titleEn}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Insertions">
+                    {insertionOptions.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                </>
+              ) : (
+                <>
+                  <option value="all">All Sections ({prayer.sections.length})</option>
+                  {prayer.sections.map((sec) => (
+                    <option key={sec.id} value={sec.id}>
+                      {sec.shortLabel ?? sec.titleEn}
+                    </option>
+                  ))}
+                </>
+              )}
             </select>
           )}
 
@@ -606,7 +644,7 @@ export function FlashcardSession({
           <p className="mt-1.5 text-sm text-ink-500 dark:text-white/60 max-w-sm">
             You&apos;ve reviewed all due words for{' '}
             <span className="font-medium text-ink-800 dark:text-white/85">
-              {prayer.titleEn}
+              {getStudyFilterLabel(prayer, selectedSectionId) ?? prayer.titleEn}
             </span>
             . Come back later for spaced repetition, or review the full deck now.
           </p>
