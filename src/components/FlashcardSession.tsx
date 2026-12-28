@@ -25,7 +25,6 @@ import {
   scheduleCard,
 } from '../utils/flashcards';
 import { stripNikud } from '../utils/hebrew';
-import { formatTranslit } from '../utils/translit';
 
 interface FlashcardSessionProps {
   prayer: Prayer;
@@ -270,9 +269,7 @@ export function FlashcardSession({
       : stripNikud(currentCard.he)
     : '';
 
-  const translitText = currentCard
-    ? formatTranslit(currentCard.tr, settings.translitStyle)
-    : '';
+  const translitText = currentCard ? currentCard.tr : '';
 
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-3 sm:py-5 pb-8 flex-1 overflow-y-auto flex flex-col">
@@ -448,11 +445,6 @@ export function FlashcardSession({
                 <p className="text-lg sm:text-xl font-semibold text-ink-900 dark:text-[#F1ECE2]">
                   {currentCard.en}
                 </p>
-                {currentCard.note && (
-                  <p className="text-xs text-ink-500 dark:text-white/60 pt-0.5 line-clamp-2">
-                    {currentCard.note}
-                  </p>
-                )}
                 {currentProgress && (
                   <p className="text-[11px] text-ink-400 dark:text-white/40 pt-1">
                     {currentProgress.repetitions} reps · {currentProgress.interval}d interval ·{' '}
@@ -645,7 +637,7 @@ export function FlashcardSession({
                             {settings.showNikud ? card.he : stripNikud(card.he)}
                           </span>
                           <span className="text-xs font-medium text-brass-600 dark:text-[#E2B869]">
-                            {formatTranslit(card.tr, settings.translitStyle)}
+                            {card.tr}
                           </span>
                         </div>
                         <p className="text-xs text-ink-600 dark:text-white/70 truncate">

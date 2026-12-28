@@ -8,7 +8,6 @@ export interface Flashcard {
   he: string;
   tr: string;
   en: string;
-  note?: string;
   sectionTitleEn: string;
   sectionId: string;
 }

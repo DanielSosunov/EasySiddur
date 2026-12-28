@@ -12,6 +12,8 @@ export function isConditionActive(
       return season === 'summer';
     case 'winter':
       return season === 'winter';
+    case 'motzaei-shabbat':
+      return specialDay === 'motzaei-shabbat';
     case 'rosh-chodesh':
       return specialDay === 'rosh-chodesh';
     case 'chol-pesach':

@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { getNusachMeta } from '../data/metadata';
+import type { NusachId } from '../types/prayer';
 
 const SOURCES = {
   posture: {
@@ -28,10 +30,13 @@ const SOURCES = {
 
 type SourceKey = keyof typeof SOURCES;
 
-export default function ShemaKavana() {
+export default function ShemaKavana({ nusach = 'edot-hamizrach' }: { nusach?: NusachId }) {
+  const nusachMeta = getNusachMeta(nusach);
+  const uid = useId();
   const [kavanaMode, setKavanaMode] = useState(true);
   const [animationsOn, setAnimationsOn] = useState(true);
   const [visualsOn, setVisualsOn] = useState(true);
+  const [showTzitzit, setShowTzitzit] = useState(true);
   const [activeModal, setActiveModal] = useState<SourceKey | null>(null);
 
   return (
@@ -134,7 +139,7 @@ export default function ShemaKavana() {
           <div className="flex items-start justify-between sm:block">
             <div>
               <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#15182B]/80 border border-[#D4AF37]/20 text-[#E5C158] text-[11px] font-medium tracking-wide mb-2">
-                Edot HaMizrach • עֲדוֹת הַמִּזְרָח
+                {nusachMeta.label} • {nusachMeta.hebrewLabel}
               </span>
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#FAF6EE]">Shema</h1>
             </div>
@@ -154,6 +159,7 @@ export default function ShemaKavana() {
                 <>
                   <button
                     type="button"
+                    aria-pressed={visualsOn}
                     onClick={() => setVisualsOn(!visualsOn)}
                     className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-all border ${
                       visualsOn
@@ -166,6 +172,7 @@ export default function ShemaKavana() {
 
                   <button
                     type="button"
+                    aria-pressed={animationsOn}
                     onClick={() => setAnimationsOn(!animationsOn)}
                     className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-all border ${
                       animationsOn
@@ -175,11 +182,26 @@ export default function ShemaKavana() {
                   >
                     {animationsOn ? 'Motion: On' : 'Motion: Off'}
                   </button>
+
+                  <button
+                    type="button"
+                    aria-pressed={showTzitzit}
+                    title="Turn off for women / if not wearing tzitzit"
+                    onClick={() => setShowTzitzit(!showTzitzit)}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-all border ${
+                      showTzitzit
+                        ? 'bg-[#1A1D33]/80 text-[#E5C158] border-[#D4AF37]/35'
+                        : 'bg-transparent text-[#8B86A0] border-[#2E324D]'
+                    }`}
+                  >
+                    {showTzitzit ? 'Tzitzit: On (Hide for Women)' : 'Tzitzit: Off (Women)'}
+                  </button>
                 </>
               )}
 
               <button
                 type="button"
+                aria-pressed={kavanaMode}
                 onClick={() => setKavanaMode(!kavanaMode)}
                 className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-all border ${
                   kavanaMode
@@ -229,23 +251,25 @@ export default function ShemaKavana() {
               </div>
 
               {/* Step 2 */}
-              <div className="flex items-start gap-3 bg-[#171B30]/75 rounded-xl p-3 border border-[#2C3152]/70">
-                <div className="mt-0.5 shrink-0 w-7 h-7 rounded-lg bg-[#1F2440] flex items-center justify-center">
-                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" strokeWidth="1.7" strokeLinecap="round">
-                    <rect x="9" y="3" width="6" height="3" rx="1" stroke="#E5C158" />
-                    <line x1="9.5" y1="6" x2="8.5" y2="20" stroke="#FAF6EE" />
-                    <line x1="11.2" y1="6" x2="11" y2="21" stroke="#38BDF8" />
-                    <line x1="12.8" y1="6" x2="13" y2="21" stroke="#FAF6EE" />
-                    <line x1="14.5" y1="6" x2="15.5" y2="20" stroke="#FAF6EE" />
-                  </svg>
+              {showTzitzit && (
+                <div className="flex items-start gap-3 bg-[#171B30]/75 rounded-xl p-3 border border-[#2C3152]/70">
+                  <div className="mt-0.5 shrink-0 w-7 h-7 rounded-lg bg-[#1F2440] flex items-center justify-center">
+                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" strokeWidth="1.7" strokeLinecap="round">
+                      <rect x="9" y="3" width="6" height="3" rx="1" stroke="#E5C158" />
+                      <line x1="9.5" y1="6" x2="8.5" y2="20" stroke="#FAF6EE" />
+                      <line x1="11.2" y1="6" x2="11" y2="21" stroke="#38BDF8" />
+                      <line x1="12.8" y1="6" x2="13" y2="21" stroke="#FAF6EE" />
+                      <line x1="14.5" y1="6" x2="15.5" y2="20" stroke="#FAF6EE" />
+                    </svg>
+                  </div>
+                  <div>
+                    <div className="text-xs font-semibold text-[#FAF6EE]">2. Hold Your Tzitzit in Your Left Hand</div>
+                    <p className="text-xs text-[#B8B3CC] mt-0.5 leading-relaxed">
+                      If wearing a tallit, gather all 4 tzitzit strings in your left hand (between your ring and pinky fingers) and hold them over your heart.
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <div className="text-xs font-semibold text-[#FAF6EE]">2. Hold Your Tzitzit in Your Left Hand</div>
-                  <p className="text-xs text-[#B8B3CC] mt-0.5 leading-relaxed">
-                    Gather all 4 tzitzit strings from your tallit in your left hand (between your ring and pinky fingers) and hold them over your heart.
-                  </p>
-                </div>
-              </div>
+              )}
 
               {/* Step 3 */}
               <div className="flex items-start gap-3 bg-[#171B30]/75 rounded-xl p-3 border border-[#2C3152]/70">
@@ -256,7 +280,9 @@ export default function ShemaKavana() {
                   </svg>
                 </div>
                 <div>
-                  <div className="text-xs font-semibold text-[#FAF6EE]">3. Cover Your Eyes with Your Right Hand</div>
+                  <div className="text-xs font-semibold text-[#FAF6EE]">
+                    {showTzitzit ? '3' : '2'}. Cover Your Eyes with Your Right Hand
+                  </div>
                   <p className="text-xs text-[#B8B3CC] mt-0.5 leading-relaxed">
                     Close your eyes and gently cover them with your right hand (the 5 fingers represent the 5 <span className="italic">Gevurot</span>, blocking out distractions).
                   </p>
@@ -265,7 +291,7 @@ export default function ShemaKavana() {
             </div>
 
             <div className="text-xs text-[#D6D1E6] bg-[#191D34]/80 rounded-lg px-3.5 py-2.5 border-l-2 border-[#E5C158] leading-relaxed">
-              <span className="font-semibold text-[#E5C158]">4. Set Your Intention (Pause 2–3 sec): </span>
+              <span className="font-semibold text-[#E5C158]">{showTzitzit ? '4' : '3'}. Set Your Intention (Pause 2–3 sec): </span>
               “I am preparing to declare God’s absolute Oneness and accept His sovereignty over everything.”
             </div>
           </div>
@@ -324,7 +350,7 @@ export default function ShemaKavana() {
                 <div className="mb-3.5 flex flex-col items-center justify-center bg-[#0A0C18]/75 rounded-xl py-2.5 px-3 border border-[#282D4B]/70">
                   <svg viewBox="0 0 260 115" className="w-full max-w-[240px] h-24 sm:h-28">
                     <defs>
-                      <radialGradient id="centerGlow" cx="50%" cy="50%" r="50%">
+                      <radialGradient id={`${uid}-centerGlow`} cx="50%" cy="50%" r="50%">
                         <stop offset="0%" stopColor="#F3D574" stopOpacity="0.9" />
                         <stop offset="100%" stopColor="#F3D574" stopOpacity="0" />
                       </radialGradient>
@@ -339,7 +365,7 @@ export default function ShemaKavana() {
                       <line key={idx} x1="126" y1={y} x2="134" y2={y} stroke="#E5C158" strokeOpacity="0.45" strokeWidth="1" />
                     ))}
                     <line x1="124" y1="95" x2="136" y2="95" stroke="#A5A0B8" strokeOpacity="0.6" strokeWidth="1.2" />
-                    <circle cx="130" cy="64" r="14" fill="url(#centerGlow)" />
+                    <circle cx="130" cy="64" r="14" fill={`url(#${uid}-centerGlow)`} />
                     <circle cx="130" cy="64" r="3" fill="#FAF6EE" />
                     <text x="142" y="20" fill="#E5C158" fontSize="8" opacity="0.85">7 Heavens</text>
                     <text x="142" y="98" fill="#A5A0B8" fontSize="8" opacity="0.85">1 Earth</text>
@@ -433,22 +459,22 @@ export default function ShemaKavana() {
                 <div className="mt-2.5 flex items-center justify-center bg-[#0E1120]/70 backdrop-blur-md rounded-xl py-2 px-3 border border-[#D4AF37]/15">
                   <svg viewBox="0 0 240 50" className="w-full max-w-[220px] h-10">
                     <defs>
-                      <linearGradient id="beamDown" x1="0%" y1="0%" x2="0%" y2="100%">
+                      <linearGradient id={`${uid}-beamDown`} x1="0%" y1="0%" x2="0%" y2="100%">
                         <stop offset="0%" stopColor="#F3D574" stopOpacity="0.6" />
                         <stop offset="100%" stopColor="#F3D574" stopOpacity="0" />
                       </linearGradient>
-                      <radialGradient id="orbGlow" cx="50%" cy="50%" r="50%">
+                      <radialGradient id={`${uid}-orbGlow`} cx="50%" cy="50%" r="50%">
                         <stop offset="0%" stopColor="#FAF6EE" stopOpacity="1" />
                         <stop offset="100%" stopColor="#F3D574" stopOpacity="0" />
                       </radialGradient>
                     </defs>
-                    <polygon points="105,4 135,4 155,40 85,40" fill="url(#beamDown)" />
+                    <polygon points="105,4 135,4 155,40 85,40" fill={`url(#${uid}-beamDown)`} />
                     <line x1="30" y1="40" x2="210" y2="40" stroke="#E5C158" strokeOpacity="0.4" strokeWidth="1" />
                     <circle
                       cx="120"
                       cy="40"
                       r="7"
-                      fill="url(#orbGlow)"
+                      fill={`url(#${uid}-orbGlow)`}
                       className={animationsOn ? 'animate-light-descend' : ''}
                     />
                     <circle cx="120" cy="40" r="2.5" fill="#F3D574" />

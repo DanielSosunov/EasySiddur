@@ -1,10 +1,8 @@
-export type NusachId = 'edot-hamizrach' | 'ashkenaz' | 'sefard' | 'chabad';
+export type NusachId = 'edot-hamizrach';
 
 export type PrayerId = 'birkat-hatorah' | 'shema' | 'aleinu' | 'ashrei' | 'amidah';
 
 export type DisplayMode = 'sentence' | 'vocab';
-
-export type TranslitStyle = 'beginner' | 'advanced';
 
 export type HebrewFont = 'frank' | 'noto' | 'heebo';
 
@@ -14,6 +12,7 @@ export type SeasonOption = 'summer' | 'winter';
 
 export type SpecialDay =
   | 'none'
+  | 'motzaei-shabbat'
   | 'rosh-chodesh'
   | 'chol-pesach'
   | 'chol-sukkot'
@@ -25,6 +24,7 @@ export type SpecialDay =
 export type SegmentCondition =
   | 'summer'
   | 'winter'
+  | 'motzaei-shabbat'
   | 'rosh-chodesh'
   | 'chol-pesach'
   | 'chol-sukkot'
@@ -40,14 +40,12 @@ export interface WordToken {
   he: string;
   tr: string;
   en: string;
-  note?: string;
 }
 
 export interface PrayerSegment {
   id: string;
+  tr?: string;
   en: string;
-  cue?: string;
-  note?: string;
   sourceRef?: string;
   /** Only show this segment when the matching season / special day is active */
   when?: SegmentCondition;
@@ -61,11 +59,25 @@ export interface PrayerSection {
   shortLabel?: string;
   titleHe: string;
   titleEn: string;
-  kavanah?: string;
-  cue?: string;
-  note?: string;
   when?: SegmentCondition;
   segments: PrayerSegment[];
+}
+
+export interface PrayerSourceEntry {
+  title: string;
+  url?: string;
+  edition?: string;
+  license?: string;
+  licenseUrl?: string;
+  notes?: string;
+}
+
+export interface PrayerSources {
+  hebrew?: PrayerSourceEntry[];
+  englishSentence?: PrayerSourceEntry[];
+  englishWordByWord?: PrayerSourceEntry[];
+  transliterationSentence?: PrayerSourceEntry[];
+  transliterationWordByWord?: PrayerSourceEntry[];
 }
 
 export interface Prayer {
@@ -76,6 +88,7 @@ export interface Prayer {
   titleEn: string;
   subtitle: string;
   attribution: string;
+  sources?: PrayerSources;
   supportsSeasons?: boolean;
   showJumpNav?: boolean;
   sections: PrayerSection[];
@@ -103,9 +116,7 @@ export interface ReaderSettings {
   showTranslit: boolean;
   showEnglish: boolean;
   showNikud: boolean;
-  showCues: boolean;
   displayMode: DisplayMode;
-  translitStyle: TranslitStyle;
   hebrewFont: HebrewFont;
   textScale: TextScale;
   englishTextScale: TextScale;

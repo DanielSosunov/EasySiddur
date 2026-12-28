@@ -5,7 +5,6 @@ interface ControlsBarProps {
   settings: ReaderSettings;
   onToggleLayer: (layer: 'showHebrew' | 'showTranslit' | 'showEnglish') => void;
   onToggleNikud: () => void;
-  onToggleTranslitStyle: () => void;
   onChangeMode: (mode: DisplayMode) => void;
 }
 
@@ -13,7 +12,6 @@ export function ControlsBar({
   settings,
   onToggleLayer,
   onToggleNikud,
-  onToggleTranslitStyle,
   onChangeMode,
 }: ControlsBarProps) {
   const layers: { key: 'showHebrew' | 'showTranslit' | 'showEnglish'; short: string; label: string }[] = [
@@ -68,26 +66,6 @@ export function ControlsBar({
                 {settings.showNikud ? 'בָּ' : 'ב'}
               </span>
               <span>Nikud {settings.showNikud ? 'On' : 'Off'}</span>
-            </button>
-          )}
-
-          {settings.showTranslit && (
-            <button
-              type="button"
-              onClick={onToggleTranslitStyle}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all border flex items-center gap-1 ${
-                settings.translitStyle === 'advanced'
-                  ? 'bg-brass-500/15 text-brass-600 dark:text-[#E2B869] border-brass-500/40'
-                  : 'bg-white/70 dark:bg-white/5 text-ink-500 dark:text-white/60 border-parchment-300/80 dark:border-white/10'
-              }`}
-              title={
-                settings.translitStyle === 'advanced'
-                  ? 'Advanced transliteration (e.g., tehilaTEcha) — click for beginner'
-                  : 'Beginner transliteration (e.g., te-hi-la-TE-cha) — click for advanced'
-              }
-            >
-              <span className="opacity-80">Aa</span>
-              <span>{settings.translitStyle === 'advanced' ? 'Advanced' : 'Beginner'}</span>
             </button>
           )}
         </div>

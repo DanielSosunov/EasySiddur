@@ -32,7 +32,6 @@ export function buildFlashcardDeck(prayer: Prayer, sectionId?: string): Flashcar
           he: word.he,
           tr: word.tr,
           en: word.en,
-          note: word.note,
           sectionTitleEn: section.titleEn,
           sectionId: section.id,
         });

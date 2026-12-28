@@ -212,6 +212,8 @@ export default function Hitbodedut() {
             {/* Toggles */}
             <div className="flex flex-wrap items-center justify-start sm:justify-end gap-1.5 sm:gap-2">
               <button
+                type="button"
+                aria-pressed={promptsOn}
                 onClick={() => setPromptsOn(!promptsOn)}
                 className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-all border ${
                   promptsOn
@@ -223,6 +225,8 @@ export default function Hitbodedut() {
               </button>
 
               <button
+                type="button"
+                aria-pressed={animationsOn}
                 onClick={() => setAnimationsOn(!animationsOn)}
                 className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-all border ${
                   animationsOn

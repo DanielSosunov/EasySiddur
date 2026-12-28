@@ -45,9 +45,7 @@ const DEFAULT_SETTINGS: ReaderSettings = {
   showTranslit: true,
   showEnglish: true,
   showNikud: true,
-  showCues: true,
   displayMode: 'vocab',
-  translitStyle: 'beginner',
   hebrewFont: 'frank',
   textScale: 'md',
   englishTextScale: 'md',
@@ -71,6 +69,13 @@ export default function App() {
     () => getPrayer(settings.nusach, settings.prayer),
     [settings.nusach, settings.prayer],
   );
+
+  // Normalize persisted nusach to Edot HaMizrach while other nusachs are removed
+  useEffect(() => {
+    if (settings.nusach !== 'edot-hamizrach') {
+      setSettings((prev) => ({ ...prev, nusach: 'edot-hamizrach' }));
+    }
+  }, [settings.nusach, setSettings]);
 
   // Sync initial route prayer if present in URL
   useEffect(() => {
@@ -116,7 +121,12 @@ export default function App() {
     }
     meta.setAttribute('content', desc);
 
-    const canonicalUrl = `${window.location.origin}${targetPath}`;
+    const isLocalhost =
+      window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost';
+    const siteUrl = (import.meta as unknown as { env?: { VITE_SITE_URL?: string } }).env
+      ?.VITE_SITE_URL;
+    const origin = siteUrl || (isLocalhost ? '' : window.location.origin);
+    const canonicalUrl = `${origin}${targetPath}`;
     let canonical = document.querySelector('link[rel="canonical"]');
     if (!canonical) {
       canonical = document.createElement('link');
@@ -201,7 +211,6 @@ export default function App() {
           activeView={activeView}
           dueCount={dueCount}
           onChangeView={setActiveView}
-          onChangeNusach={(nusach) => updateSettings({ nusach })}
           onChangePrayer={(prayer) => updateSettings({ prayer })}
         />
       </div>
@@ -215,7 +224,7 @@ export default function App() {
           onChangeSpecialDay={(specialDay) => updateSettings({ specialDay })}
         />
       ) : activeView === 'shema-kavana' ? (
-        <ShemaKavana />
+        <ShemaKavana nusach={settings.nusach} />
       ) : activeView === 'hitbodedut' ? (
         <Hitbodedut />
       ) : activeView === 'settings' ? (

@@ -5,7 +5,7 @@ import { ASHREI_EDOT_HAMIZRACH } from './edot-hamizrach/ashrei';
 import { BIRKAT_HATORAH_EDOT_HAMIZRACH } from './edot-hamizrach/birkat-hatorah';
 import { SHEMA_EDOT_HAMIZRACH } from './edot-hamizrach/shema';
 
-const PRAYER_REGISTRY: Partial<Record<NusachId, Partial<Record<PrayerId, Prayer>>>> = {
+const PRAYER_REGISTRY: Record<NusachId, Record<PrayerId, Prayer>> = {
   'edot-hamizrach': {
     'birkat-hatorah': BIRKAT_HATORAH_EDOT_HAMIZRACH,
     shema: SHEMA_EDOT_HAMIZRACH,
@@ -18,7 +18,7 @@ const PRAYER_REGISTRY: Partial<Record<NusachId, Partial<Record<PrayerId, Prayer>
 export function getPrayer(nusach: NusachId, prayer: PrayerId): Prayer {
   return (
     PRAYER_REGISTRY[nusach]?.[prayer] ??
-    PRAYER_REGISTRY['edot-hamizrach']?.aleinu ??
-    ALEINU_EDOT_HAMIZRACH
+    PRAYER_REGISTRY['edot-hamizrach'][prayer] ??
+    PRAYER_REGISTRY['edot-hamizrach'].aleinu
   );
 }

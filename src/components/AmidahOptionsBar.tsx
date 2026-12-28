@@ -11,6 +11,7 @@ interface AmidahOptionsBarProps {
 
 const SPECIAL_DAY_OPTIONS: { id: SpecialDay; label: string }[] = [
   { id: 'none', label: 'Regular Weekday' },
+  { id: 'motzaei-shabbat', label: 'Motzaei Shabbat (Havdalah)' },
   { id: 'rosh-chodesh', label: 'Rosh Chodesh (Ya’aleh V’yavo)' },
   { id: 'chol-pesach', label: 'Chol HaMoed Pesach' },
   { id: 'chol-sukkot', label: 'Chol HaMoed Sukkot' },
@@ -30,7 +31,7 @@ export function AmidahOptionsBar({
   if (!prayer.supportsSeasons) return null;
 
   return (
-    <div className="no-print mb-7 rounded-2xl border border-parchment-200 dark:border-white/10 bg-white/85 dark:bg-[#1C1A17] p-3.5 sm:p-4 shadow-sm space-y-3.5">
+    <div className="no-print mb-7 rounded-2xl border border-parchment-200 dark:border-white/10 bg-white/85 dark:bg-[#1C1A17] p-3.5 sm:p-4 shadow-sm space-y-3">
       {prayer.supportsSeasons && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* Season toggle */}
@@ -79,7 +80,6 @@ export function AmidahOptionsBar({
           </label>
         </div>
       )}
-
     </div>
   );
 }

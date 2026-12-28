@@ -1,6 +1,6 @@
 import { AlignRight, ArrowLeft, LayoutGrid, Moon, Printer, RotateCcw, Sun } from 'lucide-react';
 import { useState } from 'react';
-import type { HebrewFont, ReaderSettings, TextScale, TranslitStyle } from '../types/prayer';
+import type { HebrewFont, ReaderSettings, TextScale } from '../types/prayer';
 
 interface SettingsPageProps {
   settings: ReaderSettings;
@@ -238,71 +238,6 @@ export function SettingsPage({
               </button>
             ))}
           </div>
-        </div>
-
-        {/* Transliteration Style */}
-        <div>
-          <div className="flex flex-wrap items-baseline justify-between gap-1 mb-2">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-white/50">
-              Transliteration
-            </div>
-            {!settings.showTranslit && (
-              <span className="text-[10px] text-ink-500/80 dark:text-white/40">
-                Enable Translit to select this option
-              </span>
-            )}
-          </div>
-          <div className={`grid grid-cols-2 gap-1.5 ${!settings.showTranslit ? 'opacity-45' : ''}`}>
-            {(
-              [
-                { id: 'beginner', label: 'Beginner', sample: 'te-hi-la-TE-cha' },
-                { id: 'advanced', label: 'Advanced', sample: 'tehilaTEcha' },
-              ] as { id: TranslitStyle; label: string; sample: string }[]
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                disabled={!settings.showTranslit}
-                onClick={() => onUpdate({ translitStyle: opt.id })}
-                title={settings.showTranslit ? undefined : 'Enable Translit to select this option'}
-                className={`rounded-lg border px-2 py-1.5 text-center transition-all ${
-                  !settings.showTranslit ? 'cursor-not-allowed' : ''
-                } ${
-                  settings.translitStyle === opt.id
-                    ? 'border-brass-500 bg-brass-500/10 text-ink-900 dark:text-white'
-                    : 'border-parchment-200 dark:border-white/15 hover:bg-parchment-100 dark:hover:bg-white/5'
-                }`}
-              >
-                <div className="text-xs font-semibold">{opt.label}</div>
-                <div className="font-translit text-[11px] text-brass-600 dark:text-[#E2B869] mt-0.5 truncate">
-                  {opt.sample}
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Shul Cues */}
-        <div className="sm:col-span-2">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-white/50 mb-2">
-            Study Helpers
-          </div>
-          <label className="flex items-center justify-between gap-3 rounded-lg border border-parchment-200 dark:border-white/15 px-3 py-2 cursor-pointer hover:bg-parchment-50 dark:hover:bg-white/5">
-            <div>
-              <div className="text-xs font-semibold text-ink-900 dark:text-[#F1ECE2]">
-                Posture &amp; Custom Cues
-              </div>
-              <div className="text-[11px] text-ink-500 dark:text-white/55">
-                Bowing, kavanah &amp; notes
-              </div>
-            </div>
-            <input
-              type="checkbox"
-              checked={settings.showCues}
-              onChange={(e) => onUpdate({ showCues: e.target.checked })}
-              className="h-4 w-4 accent-[#A67C32]"
-            />
-          </label>
         </div>
 
         {/* Appearance & Print */}

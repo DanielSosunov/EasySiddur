@@ -1,5 +1,6 @@
-import { Info, Sparkles, X } from 'lucide-react';
+import { Info, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { getNusachMeta } from '../data/metadata';
 import type {
   HebrewFont,
   Prayer,
@@ -11,7 +12,6 @@ import type {
 } from '../types/prayer';
 import { isConditionActive } from '../utils/conditions';
 import { formatHebrew } from '../utils/hebrew';
-import { formatTranslit } from '../utils/translit';
 import { AmidahOptionsBar } from './AmidahOptionsBar';
 
 interface PrayerReaderProps {
@@ -75,6 +75,7 @@ export function PrayerReader({
   onChangeSeason,
   onChangeSpecialDay,
 }: PrayerReaderProps) {
+  const nusachMeta = getNusachMeta(prayer.nusach);
   const fontClass = FONT_CLASS[settings.hebrewFont];
   const heSize = HEBREW_SIZE[settings.textScale];
   const vocabHeSize = VOCAB_HEBREW_SIZE[settings.textScale];
@@ -96,6 +97,9 @@ export function PrayerReader({
   }, [selectedWord]);
 
   const isPeekHelpful = !settings.showTranslit || !settings.showEnglish;
+  const visibleSections = prayer.sections.filter((section) =>
+    isConditionActive(section.when, settings.season, settings.specialDay),
+  );
 
   return (
     <main className="print-container mx-auto max-w-4xl px-4 py-8 sm:py-10 pb-28">
@@ -104,7 +108,7 @@ export function PrayerReader({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="ltr-text">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-brass-500/10 text-brass-600 dark:text-[#E2B869] px-2.5 py-0.5 text-xs font-semibold tracking-wide mb-2">
-              Edot HaMizrach · עֵדוֹת הַמִּזְרָח
+              {nusachMeta.label} · {nusachMeta.hebrewLabel}
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-ink-900 dark:text-[#F6F2EA]">
               {prayer.titleEn}
@@ -139,13 +143,32 @@ export function PrayerReader({
         onChangeSpecialDay={onChangeSpecialDay}
       />
 
+      {prayer.showJumpNav && visibleSections.length > 2 && (
+        <nav
+          aria-label="Prayer sections"
+          className="no-print mb-7 flex items-center gap-1.5 overflow-x-auto pb-1"
+        >
+          {visibleSections.map((sec) => (
+            <a
+              key={sec.id}
+              href={`#sec-${sec.id}`}
+              className="shrink-0 rounded-full border border-parchment-200 dark:border-white/10 bg-white/80 dark:bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-ink-700 dark:text-white/75 hover:border-brass-500/50 hover:text-brass-600 dark:hover:text-[#E2B869] transition-colors"
+            >
+              {sec.shortLabel ?? sec.titleEn}
+            </a>
+          ))}
+        </nav>
+      )}
+
       {/* Sections */}
       <div className="space-y-12">
-        {prayer.sections
-          .filter((section) => isConditionActive(section.when, settings.season, settings.specialDay))
-          .map((section) => {
+        {visibleSections.map((section) => {
             const visibleSegments = section.segments.filter((segment) =>
-              isConditionActive(segment.when, settings.season, settings.specialDay),
+              isConditionActive(
+                segment.when,
+                settings.season,
+                settings.specialDay,
+              ),
             );
 
             return (
@@ -171,34 +194,13 @@ export function PrayerReader({
                       {formatHebrew(section.titleHe, settings.showNikud)}
                     </span>
                   </div>
-
-                  {settings.showCues && section.cue && (
-                    <div className="mt-2 inline-flex items-start gap-2 rounded-lg bg-brass-500/10 border border-brass-500/25 px-3 py-1.5 text-xs font-medium text-brass-600 dark:text-[#E5C17B]">
-                      <Sparkles className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-                      <span>{section.cue}</span>
-                    </div>
-                  )}
-
-                  {settings.showCues && section.kavanah && (
-                    <p className="mt-1.5 text-xs sm:text-[13px] italic text-ink-500 dark:text-white/55 max-w-2xl leading-relaxed">
-                      {section.kavanah}
-                    </p>
-                  )}
-
-                  {settings.showCues && section.note && (
-                    <p className="ltr-text mt-1.5 text-xs text-ink-500 dark:text-white/50 flex items-start gap-1.5">
-                      <Info className="h-3.5 w-3.5 shrink-0 mt-0.5 opacity-70" />
-                      <span>{section.note}</span>
-                    </p>
-                  )}
                 </div>
 
                 {/* Segments */}
                 <div className="divide-y divide-parchment-200/80 dark:divide-white/10">
                   {visibleSegments.map((segment) => {
-                    const fullTranslit = segment.words
-                      .map((w) => formatTranslit(w.tr, settings.translitStyle))
-                      .join(' ');
+                    const fullTranslit =
+                      segment.tr ?? segment.words.map((w) => w.tr).join(' ');
 
                     return (
                       <article
@@ -213,14 +215,6 @@ export function PrayerReader({
                         {segment.badge && (
                           <div className="mb-2.5 inline-flex items-center gap-1.5 rounded-full bg-brass-500/15 border border-brass-500/30 px-2.5 py-0.5 text-[11px] font-semibold text-brass-600 dark:text-[#E5C17B]">
                             {segment.badge}
-                          </div>
-                        )}
-
-                        {/* Posture / Physical Cue */}
-                        {settings.showCues && segment.cue && (
-                          <div className="mb-3 flex items-start gap-2 rounded-lg bg-brass-500/10 border border-brass-500/25 px-3 py-1.5 text-xs font-medium text-brass-600 dark:text-[#E5C17B]">
-                            <Sparkles className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-                            <span>{segment.cue}</span>
                           </div>
                         )}
 
@@ -291,7 +285,7 @@ export function PrayerReader({
                                   className={`ltr-text font-translit ${vocabTrSize} font-normal tracking-[0.01em] text-brass-600 dark:text-[#E2B869] mt-0.5`}
                                   dir="ltr"
                                 >
-                                  {formatTranslit(word.tr, settings.translitStyle)}
+                                  {word.tr}
                                 </span>
                               )}
 
@@ -303,32 +297,17 @@ export function PrayerReader({
                                   {word.en}
                                 </span>
                               )}
-
-                              {word.note && (
-                                <span
-                                  className="mt-1 h-1.5 w-1.5 rounded-full bg-brass-500"
-                                  title={word.note}
-                                />
-                              )}
                             </button>
                           ))}
                         </div>
 
                         {settings.showEnglish && (
-                          <p className="ltr-text text-xs text-ink-500 dark:text-white/50 italic leading-relaxed">
+                          <p className={`ltr-text ${enSize} text-ink-600 dark:text-white/65 italic`}>
                             {segment.en}
                             {segment.sourceRef ? ` (${segment.sourceRef})` : ''}
                           </p>
                         )}
                       </div>
-                    )}
-
-                    {/* Subtle Edot HaMizrach Note */}
-                    {settings.showCues && segment.note && (
-                      <p className="ltr-text mt-2.5 text-xs text-ink-500 dark:text-white/50 flex items-start gap-1.5">
-                        <Info className="h-3.5 w-3.5 shrink-0 mt-0.5 opacity-70" />
-                        <span>{segment.note}</span>
-                      </p>
                     )}
                   </article>
                 );
@@ -340,8 +319,78 @@ export function PrayerReader({
       </div>
 
       {/* Footer Attribution */}
-      <footer className="mt-14 pt-6 border-t border-parchment-200 dark:border-white/10 text-xs text-ink-500 dark:text-white/45 leading-relaxed">
-        {prayer.attribution}
+      <footer className="mt-14 pt-6 border-t border-parchment-200 dark:border-white/10 text-xs text-ink-500 dark:text-white/45 leading-relaxed space-y-3">
+        <div className="space-y-2.5">
+          {(
+            [
+              { label: 'Hebrew', entries: prayer.sources?.hebrew },
+              { label: 'English (Sentence)', entries: prayer.sources?.englishSentence },
+              { label: 'English (Word-by-Word)', entries: prayer.sources?.englishWordByWord },
+              { label: 'Transliteration (Sentence)', entries: prayer.sources?.transliterationSentence },
+              { label: 'Transliteration (Word-by-Word)', entries: prayer.sources?.transliterationWordByWord },
+            ] as const
+          ).map(({ label, entries }) => (
+            <div key={label} className="space-y-0.5">
+              <div className="font-semibold text-ink-700 dark:text-white/70 uppercase tracking-wider text-[10px]">
+                {label}
+              </div>
+              {entries && entries.length > 0 ? (
+                <div className="space-y-1">
+                  {entries.map((src, idx) => (
+                    <div key={`${label}-${idx}`} className="space-y-0.5">
+                      <div>
+                        {src.url ? (
+                          <>
+                            <a
+                              href={src.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="underline decoration-parchment-300 dark:decoration-white/25 hover:text-brass-600 dark:hover:text-[#E2B869]"
+                            >
+                              {src.title}
+                            </a>{' '}
+                            <span className="break-all opacity-80">({src.url})</span>
+                          </>
+                        ) : (
+                          <span>{src.title}</span>
+                        )}
+                      </div>
+                      {(src.edition || src.license) && (
+                        <div className="flex flex-wrap gap-x-3 gap-y-0.5">
+                          {src.edition && <span>Edition: {src.edition}</span>}
+                          {src.license && (
+                            <span>
+                              License:{' '}
+                              {src.licenseUrl ? (
+                                <a
+                                  href={src.licenseUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="underline decoration-parchment-300 dark:decoration-white/25 hover:text-brass-600 dark:hover:text-[#E2B869]"
+                                >
+                                  {src.license}
+                                </a>
+                              ) : (
+                                src.license
+                              )}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      {src.notes && <p className="opacity-85">{src.notes}</p>}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="opacity-75">
+                  {prayer.sources ? 'Not yet sourced.' : 'See attribution note below.'}
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {!prayer.sources && <p className="pt-1">{prayer.attribution}</p>}
       </footer>
 
       {/* Word Info Popover */}
@@ -377,16 +426,11 @@ export function PrayerReader({
 
             <div className="mt-3 space-y-1.5 ltr-text">
               <p className="font-translit text-sm font-medium text-brass-600 dark:text-[#E2B869]">
-                {formatTranslit(selectedWord.tr, settings.translitStyle)}
+                {selectedWord.tr}
               </p>
               <p className="text-base font-semibold text-ink-900 dark:text-[#F1ECE2]">
                 {selectedWord.en}
               </p>
-              {selectedWord.note && (
-                <p className="pt-1.5 text-xs text-ink-500 dark:text-white/60 leading-relaxed border-t border-parchment-200/70 dark:border-white/10">
-                  {selectedWord.note}
-                </p>
-              )}
             </div>
           </div>
         </div>
