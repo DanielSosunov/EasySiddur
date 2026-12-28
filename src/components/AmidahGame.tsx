@@ -2934,26 +2934,46 @@ export function AmidahGame({
 
           {/* Selected Station Panel: Full-Width Sticky Bottom Bar on Desktop, Slim Collapsible Dock on Mobile */}
           {selectedPiece && (
-            <aside className="sticky bottom-2.5 lg:bottom-3 z-20 rounded-2xl border border-parchment-300 dark:border-white/20 bg-white/95 dark:bg-[#1C1A17]/95 backdrop-blur-md p-3.5 sm:p-5 lg:px-5 lg:py-3.5 shadow-xl lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(270px,310px)_auto] lg:items-center lg:gap-x-6 lg:gap-y-1.5">
+            <aside
+              className={`sticky bottom-2.5 lg:bottom-3 z-20 rounded-2xl border border-parchment-300 dark:border-white/20 bg-white/95 dark:bg-[#1C1A17]/95 backdrop-blur-md ${
+                mobileDetailsOpen ? 'p-3.5 sm:p-5' : 'px-3 py-2.5 sm:px-4 sm:py-3'
+              } lg:px-5 lg:py-3.5 shadow-xl lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(270px,310px)_auto] lg:items-center lg:gap-x-6 lg:gap-y-1.5`}
+            >
               {/* Compact Header Row */}
-              <div className="flex items-start justify-between gap-2 lg:col-start-1 lg:row-start-1 lg:row-span-2 lg:min-w-0">
+              <div
+                className={`flex ${
+                  mobileDetailsOpen ? 'items-start' : 'items-center'
+                } justify-between gap-2 lg:items-start lg:col-start-1 lg:row-start-1 lg:row-span-2 lg:min-w-0`}
+              >
                 <div className="min-w-0 flex-1">
                   <div className="hidden lg:inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-brass-600 dark:text-[#E2B869]">
                     <span>{selectedPiece.groupTitle}</span>
                   </div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-sm sm:text-lg font-bold text-ink-900 dark:text-[#F6F2EA] leading-snug">
+                  <div
+                    className={`flex items-center gap-2 ${
+                      mobileDetailsOpen ? 'flex-wrap' : 'min-w-0'
+                    } lg:flex-wrap`}
+                  >
+                    <h3
+                      className={`text-sm sm:text-lg font-bold text-ink-900 dark:text-[#F6F2EA] leading-snug ${
+                        mobileDetailsOpen ? '' : 'max-lg:truncate'
+                      }`}
+                    >
                       {selectedPiece.titleEn}
                     </h3>
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                         getPieceStatusBadge(selectedPiece.stats).cls
                       }`}
                     >
                       {getPieceStatusBadge(selectedPiece.stats).label}
                     </span>
                   </div>
-                  <div className="lg:flex lg:items-baseline lg:gap-2.5 lg:flex-wrap">
+                  <div
+                    className={`${
+                      mobileDetailsOpen ? 'block' : 'hidden'
+                    } lg:flex lg:items-baseline lg:gap-2.5 lg:flex-wrap`}
+                  >
                     {selectedPiece.titleHe && (
                       <div
                         className={`hebrew-text ${fontClass} text-base sm:text-xl text-ink-700 dark:text-white/80 mt-0.5`}
@@ -2974,6 +2994,7 @@ export function AmidahGame({
                 <button
                   type="button"
                   onClick={() => setMobileDetailsOpen((o) => !o)}
+                  aria-expanded={mobileDetailsOpen}
                   aria-label={mobileDetailsOpen ? 'Collapse station details' : 'Expand station details'}
                   className="lg:hidden shrink-0 rounded-lg border border-parchment-200 dark:border-white/15 p-1.5 text-ink-600 dark:text-white/75"
                 >
@@ -3019,11 +3040,19 @@ export function AmidahGame({
               </div>
 
               {/* Primary Station Actions (Right column on lg) */}
-              <div className="mt-3 lg:mt-0 flex items-center gap-2 lg:col-start-3 lg:row-start-1 lg:row-span-2 lg:shrink-0">
+              <div
+                className={`${
+                  mobileDetailsOpen ? 'mt-3' : 'mt-2'
+                } lg:mt-0 flex items-center gap-2 lg:col-start-3 lg:row-start-1 lg:row-span-2 lg:shrink-0`}
+              >
                 <button
                   type="button"
                   onClick={() => onStudySection(selectedPiece.studyId)}
-                  className="flex-1 lg:flex-initial inline-flex items-center justify-center gap-1.5 rounded-xl bg-ink-900 dark:bg-brass-500 px-3.5 lg:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold text-parchment-50 hover:opacity-95 transition-opacity shadow-sm"
+                  className={`flex-1 lg:flex-initial inline-flex items-center justify-center gap-1.5 rounded-xl bg-ink-900 dark:bg-brass-500 px-3.5 lg:px-5 ${
+                    mobileDetailsOpen
+                      ? 'py-2 sm:py-2.5 text-xs sm:text-sm'
+                      : 'py-1.5 sm:py-2 text-xs lg:py-2.5 lg:text-sm'
+                  } font-semibold text-parchment-50 hover:opacity-95 transition-opacity shadow-sm`}
                 >
                   <GraduationCap className="h-4 w-4" />
                   <span>{getStudyCtaLabel(selectedPiece.stats)}</span>
@@ -3034,7 +3063,9 @@ export function AmidahGame({
                   onClick={() =>
                     onReadSection(selectedPiece.readSectionId, selectedPiece.specialDay)
                   }
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-parchment-200 dark:border-white/15 px-3 py-2 sm:py-2.5 text-xs font-medium text-ink-700 dark:text-white/80 hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-parchment-200 dark:border-white/15 px-3 ${
+                    mobileDetailsOpen ? 'py-2 sm:py-2.5' : 'py-1.5 sm:py-2 lg:py-2.5'
+                  } text-xs font-medium text-ink-700 dark:text-white/80 hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors`}
                 >
                   <BookOpen className="h-4 w-4" />
                   <span>Read</span>
@@ -3045,7 +3076,9 @@ export function AmidahGame({
                   onClick={() => handleSharePiece(selectedPiece)}
                   aria-label={`Share ${selectedPiece.titleEn} progress`}
                   title="Share Story Card"
-                  className="inline-flex items-center justify-center rounded-xl border border-parchment-200 dark:border-white/15 p-2 sm:p-2.5 text-ink-600 dark:text-white/75 hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+                  className={`inline-flex items-center justify-center rounded-xl border border-parchment-200 dark:border-white/15 ${
+                    mobileDetailsOpen ? 'p-2 sm:p-2.5' : 'p-1.5 sm:p-2 lg:p-2.5'
+                  } text-ink-600 dark:text-white/75 hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors`}
                 >
                   <Share2 className="h-4 w-4" />
                 </button>
