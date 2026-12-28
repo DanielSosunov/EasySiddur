@@ -1,14 +1,16 @@
-import { BookOpen, ChevronDown, GraduationCap, HeartHandshake, Menu, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { BookOpen, ChevronDown, Gamepad2, GraduationCap, HeartHandshake, Menu, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { NUSACH_OPTIONS, PRAYER_OPTIONS } from '../data/metadata';
 import type { PrayerId, ReaderSettings } from '../types/prayer';
 
+export type AppView = 'pray' | 'study' | 'game-amidah' | 'shema-kavana' | 'hitbodedut' | 'settings';
+
 interface TopBarProps {
   settings: ReaderSettings;
-  activeView: 'pray' | 'study' | 'shema-kavana' | 'hitbodedut' | 'settings';
+  activeView: AppView;
   dueCount?: number;
-  onChangeView: (view: 'pray' | 'study' | 'shema-kavana' | 'hitbodedut' | 'settings') => void;
+  onChangeView: (view: AppView) => void;
   onChangePrayer: (prayer: PrayerId) => void;
 }
 
@@ -77,6 +79,7 @@ export function TopBar({
   }, [prayerOpen, sidebarOpen]);
 
   const isKavana = activeView === 'shema-kavana' || activeView === 'hitbodedut';
+  const showPrayerSelector = !isKavana && activeView !== 'game-amidah';
 
   return (
     <header
@@ -137,7 +140,7 @@ export function TopBar({
           </div>
 
           {/* Prayer Dropdown Selector */}
-          {!isKavana && (
+          {showPrayerSelector && (
             <div className="relative min-w-0">
           <button
             type="button"
@@ -319,6 +322,22 @@ export function TopBar({
                       {dueCount}
                     </span>
                   )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChangeView('game-amidah');
+                    setSidebarOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                    activeView === 'game-amidah'
+                      ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-white'
+                      : 'text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
+                  }`}
+                >
+                  <Gamepad2 className="h-4 w-4 shrink-0" />
+                  <span>Game - Amidah</span>
                 </button>
 
                 <div className="my-2 border-t border-parchment-200 dark:border-white/10" />

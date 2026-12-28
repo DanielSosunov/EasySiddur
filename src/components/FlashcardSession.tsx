@@ -1,11 +1,13 @@
 import {
   BarChart3,
+  BookOpen,
   CheckCircle2,
   Eye,
   EyeOff,
+  Gamepad2,
   RotateCcw,
+  Share2,
   Sparkles,
-  BookOpen,
   Undo2,
   X,
 } from 'lucide-react';
@@ -22,14 +24,22 @@ import {
   buildStudyQueue,
   formatIntervalPreview,
   getDeckStats,
+  getSectionStudyStats,
   scheduleCard,
 } from '../utils/flashcards';
-import { stripNikud } from '../utils/hebrew';
+import { formatHebrew, stripNikud } from '../utils/hebrew';
+import type { ShareMilestone } from './ShareStoryModal';
 
 interface FlashcardSessionProps {
   prayer: Prayer;
   settings: ReaderSettings;
   progressMap: FlashcardProgressMap;
+  initialSectionId?: string;
+  streakDays?: number;
+  onChangeSection?: (sectionId: string) => void;
+  onCardRated?: () => void;
+  onOpenAmidahGame?: () => void;
+  onShareMilestone?: (milestone: ShareMilestone) => void;
   onUpdateProgress: (cardId: string, next: FlashcardProgress | undefined) => void;
   onResetDeck: (cardIds: string[]) => void;
   onBackToReader: () => void;
@@ -81,11 +91,25 @@ export function FlashcardSession({
   prayer,
   settings,
   progressMap,
+  initialSectionId,
+  streakDays = 0,
+  onChangeSection,
+  onCardRated,
+  onOpenAmidahGame,
+  onShareMilestone,
   onUpdateProgress,
   onResetDeck,
   onBackToReader,
 }: FlashcardSessionProps) {
-  const [selectedSectionId, setSelectedSectionId] = useState<string>('all');
+  const resolveSectionId = useCallback(
+    (candidate?: string) =>
+      candidate && prayer.sections.some((sec) => sec.id === candidate) ? candidate : 'all',
+    [prayer.sections],
+  );
+
+  const [selectedSectionId, setSelectedSectionId] = useState<string>(() =>
+    resolveSectionId(initialSectionId),
+  );
   const [queue, setQueue] = useState<Flashcard[]>([]);
   const [isFlipped, setIsFlipped] = useState(false);
   const [showHint, setShowHint] = useState(false);
@@ -104,6 +128,10 @@ export function FlashcardSession({
     }[]
   >([]);
 
+  useEffect(() => {
+    setSelectedSectionId(resolveSectionId(initialSectionId));
+  }, [initialSectionId, resolveSectionId]);
+
   const fullDeck = useMemo(
     () =>
       buildFlashcardDeck(
@@ -116,6 +144,19 @@ export function FlashcardSession({
   const stats = useMemo(
     () => getDeckStats(fullDeck, progressMap),
     [fullDeck, progressMap],
+  );
+
+  const sectionStats = useMemo(
+    () => getSectionStudyStats(fullDeck, progressMap),
+    [fullDeck, progressMap],
+  );
+
+  const activeSection = useMemo(
+    () =>
+      selectedSectionId === 'all'
+        ? undefined
+        : prayer.sections.find((sec) => sec.id === selectedSectionId),
+    [prayer.sections, selectedSectionId],
   );
 
   // Initialize or rebuild queue when prayer or section filter changes
@@ -146,6 +187,7 @@ export function FlashcardSession({
 
       const nextProgress = scheduleCard(currentCard.id, currentProgress, rating);
       onUpdateProgress(currentCard.id, nextProgress);
+      onCardRated?.();
 
       setQueue((prev) => {
         const [, ...rest] = prev;
@@ -271,8 +313,44 @@ export function FlashcardSession({
 
   const translitText = currentCard ? currentCard.tr : '';
 
+  const triggerShare = () => {
+    if (!onShareMilestone) return;
+    const cleanSectionTitle = activeSection
+      ? activeSection.titleEn.replace(/^\d+\.\s*/, '').replace(/\s*\([^)]*\)$/, '').trim()
+      : null;
+    const englishHeadline = cleanSectionTitle
+      ? `Studied ${cleanSectionTitle} (${prayer.id === 'amidah' ? 'Amidah' : prayer.titleEn})`
+      : `Studied ${prayer.titleEn}`;
+    const hebrewTitle = formatHebrew(
+      activeSection ? activeSection.titleHe : prayer.titleHe,
+      settings.showNikud,
+    );
+    const hebrewSubtitle = activeSection
+      ? formatHebrew(prayer.id === 'amidah' ? 'עֲמִידָה' : prayer.titleHe, settings.showNikud)
+      : undefined;
+    const studiedCount = sectionStats.studiedCount;
+    const pct =
+      sectionStats.total > 0 ? Math.round((studiedCount / sectionStats.total) * 100) : 0;
+
+    onShareMilestone({
+      badgeLabel:
+        sectionStats.status === 'mastered' ? 'SECTION MASTERED' : 'DAILY STUDY MILESTONE',
+      englishHeadline,
+      hebrewTitle,
+      hebrewSubtitle,
+      progressText: `${studiedCount} / ${sectionStats.total} words studied${
+        sectionStats.masteredCount > 0 ? ` · ${sectionStats.masteredCount} mastered` : ''
+      }`,
+      progressPercent: pct,
+      streakDays,
+      sharePath: activeSection
+        ? `/study/${prayer.id}?section=${encodeURIComponent(activeSection.id)}`
+        : `/study/${prayer.id}`,
+    });
+  };
+
   return (
-    <main className="mx-auto w-full max-w-2xl px-4 py-3 sm:py-5 pb-8 flex-1 overflow-y-auto flex flex-col">
+    <main className="mx-auto w-full max-w-2xl px-4 py-3 sm:py-5 pb-8 flex-1 min-h-0 overflow-y-auto flex flex-col">
       {/* Header & Section Filter */}
       <div className="shrink-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 mb-3">
         <div className="min-w-0">
@@ -289,7 +367,11 @@ export function FlashcardSession({
           {prayer.sections.length > 1 && (
             <select
               value={selectedSectionId}
-              onChange={(e) => setSelectedSectionId(e.target.value)}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                setSelectedSectionId(nextId);
+                onChangeSection?.(nextId);
+              }}
               aria-label="Filter by section"
               className="max-w-full rounded-lg border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] px-2.5 py-1.5 text-xs font-medium text-ink-800 dark:text-[#F1ECE2] focus:outline-none focus:ring-2 focus:ring-brass-500/40"
             >
@@ -300,6 +382,30 @@ export function FlashcardSession({
                 </option>
               ))}
             </select>
+          )}
+
+          {prayer.id === 'amidah' && onOpenAmidahGame && (
+            <button
+              type="button"
+              onClick={onOpenAmidahGame}
+              title="View Amidah Memorize Map"
+              className="inline-flex items-center gap-1 rounded-lg border border-parchment-200 dark:border-white/15 px-2.5 py-1.5 text-xs font-medium text-ink-600 dark:text-white/70 hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+            >
+              <Gamepad2 className="h-3.5 w-3.5" />
+              <span>Map</span>
+            </button>
+          )}
+
+          {onShareMilestone && (
+            <button
+              type="button"
+              onClick={triggerShare}
+              title="Share study milestone to Instagram Stories"
+              className="inline-flex items-center gap-1 rounded-lg border border-parchment-200 dark:border-white/15 px-2.5 py-1.5 text-xs font-medium text-ink-600 dark:text-white/70 hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              <span>Share</span>
+            </button>
           )}
 
           <button
@@ -509,6 +615,16 @@ export function FlashcardSession({
           </p>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            {onShareMilestone && (
+              <button
+                type="button"
+                onClick={triggerShare}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-ink-900 dark:bg-brass-500 px-4 py-2.5 text-sm font-semibold text-parchment-50 hover:opacity-95 transition-opacity"
+              >
+                <Share2 className="h-4 w-4" />
+                <span>Share Story Card</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={handleStudyAll}
@@ -517,10 +633,20 @@ export function FlashcardSession({
               <Sparkles className="h-4 w-4 text-brass-500" />
               Study Ahead (All {fullDeck.length})
             </button>
+            {prayer.id === 'amidah' && onOpenAmidahGame && (
+              <button
+                type="button"
+                onClick={onOpenAmidahGame}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-parchment-200 dark:border-white/15 px-4 py-2.5 text-sm font-medium text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+              >
+                <Gamepad2 className="h-4 w-4 text-brass-500" />
+                <span>Amidah Map</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onBackToReader}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-ink-900 dark:bg-brass-500 px-4 py-2.5 text-sm font-semibold text-parchment-50 hover:opacity-95 transition-opacity"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-parchment-200 dark:border-white/15 px-4 py-2.5 text-sm font-medium text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
             >
               <BookOpen className="h-4 w-4" />
               Back to Prayer

@@ -15,6 +15,7 @@ const ROUTES = [
   '/study/ashrei',
   '/study/amidah',
   '/study/aleinu',
+  '/game/amidah',
   '/kabbalah/shema',
   '/kabbalah/hitbodedut',
   '/settings',

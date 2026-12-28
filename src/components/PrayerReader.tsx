@@ -17,6 +17,8 @@ import { AmidahOptionsBar } from './AmidahOptionsBar';
 interface PrayerReaderProps {
   prayer: Prayer;
   settings: ReaderSettings;
+  scrollTargetSection?: string | null;
+  onClearScrollTarget?: () => void;
   onChangeSeason: (season: SeasonOption) => void;
   onChangeSpecialDay: (day: SpecialDay) => void;
 }
@@ -72,6 +74,8 @@ const ENGLISH_SIZE: Record<TextScale, string> = {
 export function PrayerReader({
   prayer,
   settings,
+  scrollTargetSection,
+  onClearScrollTarget,
   onChangeSeason,
   onChangeSpecialDay,
 }: PrayerReaderProps) {
@@ -96,17 +100,37 @@ export function PrayerReader({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [selectedWord]);
 
+  useEffect(() => {
+    if (!scrollTargetSection) return;
+    const targetId = `sec-${scrollTargetSection}`;
+
+    let frame2 = 0;
+    const frame1 = requestAnimationFrame(() => {
+      frame2 = requestAnimationFrame(() => {
+        const el = document.getElementById(targetId);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        onClearScrollTarget?.();
+      });
+    });
+    return () => {
+      cancelAnimationFrame(frame1);
+      if (frame2) cancelAnimationFrame(frame2);
+    };
+  }, [prayer.id, scrollTargetSection, onClearScrollTarget]);
+
   const isPeekHelpful = !settings.showTranslit || !settings.showEnglish;
   const visibleSections = prayer.sections.filter((section) =>
     isConditionActive(section.when, settings.season, settings.specialDay),
   );
 
   return (
-    <main className="print-container mx-auto max-w-4xl px-4 py-8 sm:py-10 pb-28">
+    <main className="print-container w-full min-w-0 mx-auto max-w-4xl px-4 py-8 sm:py-10 pb-28">
       {/* Prayer Header */}
       <div className="mb-8 sm:mb-10 pb-6 border-b border-parchment-200 dark:border-white/10">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="ltr-text">
+          <div className="ltr-text min-w-0">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-brass-500/10 text-brass-600 dark:text-[#E2B869] px-2.5 py-0.5 text-xs font-semibold tracking-wide mb-2">
               {nusachMeta.label} · {nusachMeta.hebrewLabel}
             </div>
@@ -146,7 +170,7 @@ export function PrayerReader({
       {prayer.showJumpNav && visibleSections.length > 2 && (
         <nav
           aria-label="Prayer sections"
-          className="no-print mb-7 flex items-center gap-1.5 overflow-x-auto pb-1"
+          className="no-print mb-7 w-full max-w-full flex items-center gap-1.5 overflow-x-auto pb-1"
         >
           {visibleSections.map((sec) => (
             <a

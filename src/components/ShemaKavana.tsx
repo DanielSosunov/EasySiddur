@@ -30,7 +30,13 @@ const SOURCES = {
 
 type SourceKey = keyof typeof SOURCES;
 
-export default function ShemaKavana({ nusach = 'edot-hamizrach' }: { nusach?: NusachId }) {
+export default function ShemaKavana({
+  nusach = 'edot-hamizrach',
+  onContinueToVeahavta,
+}: {
+  nusach?: NusachId;
+  onContinueToVeahavta?: () => void;
+}) {
   const nusachMeta = getNusachMeta(nusach);
   const uid = useId();
   const [kavanaMode, setKavanaMode] = useState(true);
@@ -493,6 +499,22 @@ export default function ShemaKavana({ nusach = 'edot-hamizrach' }: { nusach?: Nu
             <div className="h-px flex-1 bg-[#232742]/70" />
           </div>
         )}
+
+        <div className="mt-3 flex justify-center">
+          <a
+            href="/pray/shema#sec-veahavta"
+            onClick={(e) => {
+              if (onContinueToVeahavta) {
+                e.preventDefault();
+                onContinueToVeahavta();
+              }
+            }}
+            className="inline-flex items-center gap-2 rounded-full border border-[#D4AF37]/45 bg-[#171B30]/90 px-5 py-2.5 text-xs sm:text-sm font-semibold text-[#F3D574] shadow-lg shadow-black/30 hover:bg-[#D4AF37] hover:text-[#070912] hover:border-[#E5C158] transition-all"
+          >
+            <span>Continue to Ve’ahavta</span>
+            <span aria-hidden="true">→</span>
+          </a>
+        </div>
 
       </div>
 

@@ -76,6 +76,48 @@ export function getDeckStats(
   };
 }
 
+export interface SectionStudyStats extends DeckStats {
+  seenCount: number;
+  studiedCount: number;
+  status: 'mastered' | 'practiced' | 'in-progress' | 'not-started';
+}
+
+/**
+ * Compute detailed progress statistics for a prayer or section.
+ */
+export function getSectionStudyStats(
+  cards: Flashcard[],
+  progressMap: FlashcardProgressMap,
+  now = Date.now(),
+): SectionStudyStats {
+  const base = getDeckStats(cards, progressMap, now);
+  let studiedCount = 0;
+
+  for (const card of cards) {
+    const p = progressMap[card.id];
+    if (p && p.repetitions >= 1) {
+      studiedCount += 1;
+    }
+  }
+
+  const seenCount = base.total - base.newCount;
+  let status: SectionStudyStats['status'] = 'not-started';
+  if (base.total > 0 && base.masteredCount === base.total) {
+    status = 'mastered';
+  } else if (base.total > 0 && studiedCount === base.total && base.dueCount === 0) {
+    status = 'practiced';
+  } else if (seenCount > 0) {
+    status = 'in-progress';
+  }
+
+  return {
+    ...base,
+    seenCount,
+    studiedCount,
+    status,
+  };
+}
+
 /**
  * Build the study queue: due cards first (oldest due first), then new cards.
  */
