@@ -343,9 +343,6 @@ export function FlashcardSession({
       }`,
       progressPercent: pct,
       streakDays,
-      sharePath: activeSection
-        ? `/study/${prayer.id}?section=${encodeURIComponent(activeSection.id)}`
-        : `/study/${prayer.id}`,
     });
   };
 

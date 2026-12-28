@@ -215,7 +215,6 @@ export function MemorizeAmidahGame({
       progressText: `${overallWordStats.studiedCount} / ${overallWordStats.total} words studied · ${overallWordStats.masteredCount} mastered`,
       progressPercent: overallStudiedPct,
       streakDays: streakSummary.currentStreak,
-      sharePath: '/game/amidah',
     });
   };
 
@@ -232,7 +231,6 @@ export function MemorizeAmidahGame({
       }`,
       progressPercent: pct,
       streakDays: streakSummary.currentStreak,
-      sharePath: `/study/amidah?section=${encodeURIComponent(section.id)}`,
     });
   };
 

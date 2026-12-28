@@ -1,4 +1,4 @@
-import { Check, Copy, Download, Share2, Sparkles, X } from 'lucide-react';
+import { Download, Share2, Sparkles, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 export interface ShareMilestone {
@@ -9,15 +9,12 @@ export interface ShareMilestone {
   progressText?: string;
   progressPercent?: number;
   streakDays: number;
-  sharePath: string;
 }
 
 interface ShareStoryModalProps {
   milestone: ShareMilestone | null;
   onClose: () => void;
 }
-
-const SITE_ORIGIN = 'https://www.easysiddur.com';
 
 function wrapCanvasText(
   ctx: CanvasRenderingContext2D,
@@ -90,13 +87,13 @@ async function renderStoryCard(milestone: ShareMilestone): Promise<Blob | null> 
   ctx.fillRect(0, 0, 1080, 1920);
 
   // Warm gold & violet ambient glows
-  const topGlow = ctx.createRadialGradient(220, 280, 10, 220, 280, 480);
+  const topGlow = ctx.createRadialGradient(220, 320, 10, 220, 320, 480);
   topGlow.addColorStop(0, 'rgba(124, 92, 230, 0.28)');
   topGlow.addColorStop(1, 'rgba(124, 92, 230, 0)');
   ctx.fillStyle = topGlow;
   ctx.fillRect(0, 0, 1080, 1920);
 
-  const centerGlow = ctx.createRadialGradient(540, 860, 20, 540, 860, 560);
+  const centerGlow = ctx.createRadialGradient(540, 960, 20, 540, 960, 560);
   centerGlow.addColorStop(0, 'rgba(212, 175, 55, 0.22)');
   centerGlow.addColorStop(1, 'rgba(212, 175, 55, 0)');
   ctx.fillStyle = centerGlow;
@@ -104,11 +101,11 @@ async function renderStoryCard(milestone: ShareMilestone): Promise<Blob | null> 
 
   // Subtle decorative stars
   const stars: [number, number, number, number][] = [
-    [180, 240, 3, 0.7],
-    [880, 210, 2.5, 0.55],
-    [140, 1480, 2.5, 0.5],
-    [920, 1410, 3, 0.65],
-    [540, 230, 2, 0.45],
+    [180, 280, 3, 0.7],
+    [880, 250, 2.5, 0.55],
+    [140, 1620, 2.5, 0.5],
+    [920, 1560, 3, 0.65],
+    [540, 270, 2, 0.45],
   ];
   for (const [sx, sy, sr, alpha] of stars) {
     ctx.fillStyle = `rgba(243, 213, 116, ${alpha})`;
@@ -117,9 +114,9 @@ async function renderStoryCard(milestone: ShareMilestone): Promise<Blob | null> 
     ctx.fill();
   }
 
-  // Center Story Card (safe zone for 9:16 and 1:1 previews)
+  // Centered Story Card (safe zone for 9:16 and 1:1 previews)
   const cardX = 88;
-  const cardY = 360;
+  const cardY = 440;
   const cardW = 904;
   const cardH = 1040;
 
@@ -257,11 +254,6 @@ async function renderStoryCard(milestone: ShareMilestone): Promise<Blob | null> 
   ctx.font = '400 25px "IBM Plex Sans", system-ui, sans-serif';
   ctx.fillText('Learn Hebrew Prayers Phrase by Phrase', 540, cardY + cardH - 50);
 
-  // Bottom prompt leaving clean space for Instagram Link Sticker
-  ctx.fillStyle = '#A8A3BD';
-  ctx.font = '500 30px "IBM Plex Sans", system-ui, sans-serif';
-  ctx.fillText('Add Link Sticker below to start studying ↓', 540, 1490);
-
   return new Promise((resolve) => {
     canvas.toBlob((blob) => resolve(blob), 'image/png');
   });
@@ -270,12 +262,6 @@ async function renderStoryCard(milestone: ShareMilestone): Promise<Blob | null> 
 export function ShareStoryModal({ milestone, onClose }: ShareStoryModalProps) {
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [copiedLink, setCopiedLink] = useState(false);
-  const [shareNote, setShareNote] = useState<string | null>(null);
-
-  const shareUrl = milestone
-    ? `${SITE_ORIGIN}${milestone.sharePath}${milestone.sharePath.includes('?') ? '&' : '?'}ref=share`
-    : '';
 
   useEffect(() => {
     if (!milestone) return;
@@ -297,8 +283,6 @@ export function ShareStoryModal({ milestone, onClose }: ShareStoryModalProps) {
     if (!milestone) {
       setImageFile(null);
       setPreviewUrl(null);
-      setCopiedLink(false);
-      setShareNote(null);
       return;
     }
 
@@ -306,8 +290,6 @@ export function ShareStoryModal({ milestone, onClose }: ShareStoryModalProps) {
     let createdUrl: string | null = null;
     setImageFile(null);
     setPreviewUrl(null);
-    setCopiedLink(false);
-    setShareNote(null);
 
     renderStoryCard(milestone).then((blob) => {
       if (!blob || cancelled) return;
@@ -328,16 +310,6 @@ export function ShareStoryModal({ milestone, onClose }: ShareStoryModalProps) {
     typeof navigator !== 'undefined' &&
     Boolean(imageFile && navigator.canShare?.({ files: [imageFile] }));
 
-  const handleCopyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      setCopiedLink(true);
-      setShareNote('Study link copied! Paste it into Instagram Stories → Stickers → Link.');
-    } catch {
-      setShareNote('Copy the link above and paste it into your Instagram Story Link Sticker.');
-    }
-  };
-
   const handleDownload = () => {
     if (!previewUrl) return;
     const a = document.createElement('a');
@@ -348,16 +320,6 @@ export function ShareStoryModal({ milestone, onClose }: ShareStoryModalProps) {
 
   const handleNativeShare = async () => {
     if (!imageFile) return;
-
-    // Copy link concurrently without awaiting so iOS Safari keeps the tap gesture active
-    if (navigator.clipboard?.writeText) {
-      void navigator.clipboard
-        .writeText(shareUrl)
-        .then(() => setCopiedLink(true))
-        .catch(() => {});
-    }
-
-    setShareNote('Link copied! In Instagram Stories, tap Stickers → Link and paste.');
 
     try {
       await navigator.share({ files: [imageFile] });
@@ -406,52 +368,17 @@ export function ShareStoryModal({ milestone, onClose }: ShareStoryModalProps) {
               <img
                 src={previewUrl}
                 alt={`Study milestone card: ${milestone.englishHeadline}`}
-                className="max-h-[44dvh] w-auto aspect-[9/16] rounded-2xl border border-parchment-200 dark:border-white/15 shadow-lg object-contain bg-[#090C18]"
+                className="max-h-[52dvh] w-auto aspect-[9/16] rounded-2xl border border-parchment-200 dark:border-white/15 shadow-lg object-contain bg-[#090C18]"
               />
             ) : (
-              <div className="h-72 aspect-[9/16] rounded-2xl border border-parchment-200 dark:border-white/15 bg-[#090C18] flex items-center justify-center text-xs text-white/60">
+              <div className="h-80 aspect-[9/16] rounded-2xl border border-parchment-200 dark:border-white/15 bg-[#090C18] flex items-center justify-center text-xs text-white/60">
                 Preparing Story Card…
               </div>
             )}
           </div>
 
-          {/* Share Link Box */}
-          <div className="rounded-xl border border-parchment-200 dark:border-white/10 bg-parchment-50 dark:bg-white/[0.04] p-2.5 flex items-center gap-2">
-            <input
-              type="text"
-              readOnly
-              value={shareUrl}
-              aria-label="Shareable study link"
-              onFocus={(e) => e.currentTarget.select()}
-              className="min-w-0 flex-1 bg-transparent text-xs text-ink-700 dark:text-white/80 focus:outline-none truncate"
-            />
-            <button
-              type="button"
-              onClick={handleCopyLink}
-              className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#26231F] px-2.5 py-1.5 text-xs font-medium text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
-            >
-              {copiedLink ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span>Copied</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5" />
-                  <span>Copy Link</span>
-                </>
-              )}
-            </button>
-          </div>
-
-          {shareNote && (
-            <p className="rounded-xl bg-brass-500/10 border border-brass-500/25 px-3 py-2 text-xs text-ink-800 dark:text-[#F1ECE2] leading-relaxed">
-              {shareNote}
-            </p>
-          )}
-
           {/* Action Buttons */}
-          <div className="space-y-2">
+          <div>
             {canShareFiles ? (
               <div className="flex flex-col sm:flex-row gap-2">
                 <button
@@ -476,25 +403,14 @@ export function ShareStoryModal({ milestone, onClose }: ShareStoryModalProps) {
             ) : (
               <button
                 type="button"
-                onClick={() => {
-                  handleDownload();
-                  void handleCopyLink();
-                }}
+                onClick={handleDownload}
                 disabled={!previewUrl}
                 className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-ink-900 dark:bg-brass-500 px-4 py-2.5 text-sm font-semibold text-parchment-50 hover:opacity-95 disabled:opacity-50 transition-opacity shadow-sm"
               >
                 <Download className="h-4 w-4" />
-                <span>Download Story PNG &amp; Copy Link</span>
+                <span>Download Story PNG</span>
               </button>
             )}
-
-            <p className="text-[11px] text-center text-ink-500 dark:text-white/55 leading-relaxed">
-              In Instagram Stories, choose this image and add a{' '}
-              <span className="font-semibold text-ink-700 dark:text-white/80">
-                Stickers → Link
-              </span>{' '}
-              sticker with your copied URL so friends tap right into study mode.
-            </p>
           </div>
         </div>
       </div>
