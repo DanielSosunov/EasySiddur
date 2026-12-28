@@ -1,4 +1,4 @@
-import { BookOpen, ChevronDown, Database, ExternalLink, Gamepad2, GraduationCap, HeartHandshake, Languages, LayoutGrid, Map as MapIcon, Menu, MessageCircleHeart, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { BookOpen, ChevronDown, Coffee, Database, ExternalLink, Gamepad2, GraduationCap, HeartHandshake, Languages, LayoutGrid, Map as MapIcon, Menu, MessageCircleHeart, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { NUSACH_OPTIONS, PRAYER_OPTIONS } from '../data/metadata';
@@ -321,6 +321,20 @@ export function TopBar({
               </div>
 
               <div className="p-3 space-y-1 flex-1 overflow-y-auto">
+                <a
+                  href="https://buymeacoffee.com/easysiddur"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setSidebarOpen(false)}
+                  className="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold bg-[#FFDD00] text-[#0D0C22] hover:bg-[#f5d400] shadow-sm transition-colors"
+                >
+                  <Coffee className="h-4 w-4 shrink-0" />
+                  <span>Buy me a coffee</span>
+                  <ExternalLink className="h-3.5 w-3.5 opacity-60 ml-auto shrink-0" aria-hidden="true" />
+                </a>
+
+                <div className="my-2 border-t border-parchment-200 dark:border-white/10" />
+
                 <button
                   type="button"
                   onClick={() => {
