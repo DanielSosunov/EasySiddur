@@ -368,7 +368,7 @@ export default function App() {
       return `Welcome to Easy Siddur — tap the card below to study ${targetName} with pronunciation & meaning. No account required.`;
     }
     if (activeView === 'alef-bet') {
-      return 'Welcome to Easy Siddur — explore the Hebrew alphabet, nikkudot vowels, and interactive syllable lab. No account required.';
+      return 'Welcome to Easy Siddur — explore the Hebrew alphabet, hard and soft letters, and nikkudot vowels. No account required.';
     }
     if (activeView === 'game-amidah') {
       return 'Welcome to Easy Siddur — pick any Amidah blessing below to start learning Hebrew words & meaning. No account required.';

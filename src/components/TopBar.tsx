@@ -385,6 +385,8 @@ export function TopBar({
                   <span>Learn the Hebrew Alphabet</span>
                 </button>
 
+                <div className="my-2 border-t border-parchment-200 dark:border-white/10" />
+
                 <button
                   type="button"
                   onClick={() => {
@@ -416,6 +418,8 @@ export function TopBar({
                   <MessageCircleHeart className="h-4 w-4 shrink-0" />
                   <span>Hitbodedut (Personal Prayer)</span>
                 </button>
+
+                <div className="my-2 border-t border-parchment-200 dark:border-white/10" />
 
                 <a
                   href="https://mitzvahalert.org"

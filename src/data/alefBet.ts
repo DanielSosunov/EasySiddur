@@ -97,17 +97,6 @@ export interface ReadingRuleCard {
   examples: WordExample[];
 }
 
-export interface SyllableConsonant {
-  id: string;
-  he: string;
-  label: string;
-  onset: string;
-  isSilent?: boolean;
-  isGuttural?: boolean;
-  hasDagesh?: boolean;
-  altNote?: string;
-}
-
 const SEFARIA_ALEINU_URL =
   'https://www.sefaria.org/Siddur_Edot_HaMizrach,_Weekday_Shacharit,_Alenu';
 const SEFARIA_ALEINU_EN_URL =
@@ -1291,94 +1280,6 @@ export const READING_RULES: ReadingRuleCard[] = [
   },
 ];
 
-export const SYLLABLE_CONSONANTS: SyllableConsonant[] = [
-  { id: 'alef', he: 'א', label: 'Alef (silent)', onset: '', isSilent: true, isGuttural: true },
-  { id: 'bet', he: 'בּ', label: 'Bet (b)', onset: 'b', hasDagesh: true },
-  { id: 'vet', he: 'ב', label: 'Vet (v)', onset: 'v' },
-  { id: 'gimel', he: 'ג', label: 'Gimel (g)', onset: 'g' },
-  { id: 'dalet', he: 'ד', label: 'Dalet (d)', onset: 'd' },
-  { id: 'heh', he: 'ה', label: 'Heh (h)', onset: 'h', isGuttural: true },
-  { id: 'vav', he: 'ו', label: 'Vav (v)', onset: 'v' },
-  { id: 'zayin', he: 'ז', label: 'Zayin (z)', onset: 'z' },
-  { id: 'chet', he: 'ח', label: 'Chet (ch)', onset: 'ch', isGuttural: true },
-  { id: 'tet', he: 'ט', label: 'Tet (t)', onset: 't' },
-  { id: 'yud', he: 'י', label: 'Yud (y)', onset: 'y' },
-  { id: 'kaf', he: 'כּ', label: 'Kaf (k)', onset: 'k', hasDagesh: true },
-  { id: 'chaf', he: 'כ', label: 'Chaf (ch)', onset: 'ch' },
-  { id: 'lamed', he: 'ל', label: 'Lamed (l)', onset: 'l' },
-  { id: 'mem', he: 'מ', label: 'Mem (m)', onset: 'm' },
-  { id: 'nun', he: 'נ', label: 'Nun (n)', onset: 'n' },
-  { id: 'samech', he: 'ס', label: 'Samech (s)', onset: 's' },
-  { id: 'ayin', he: 'ע', label: 'Ayin (silent)', onset: '', isSilent: true, isGuttural: true },
-  { id: 'peh', he: 'פּ', label: 'Peh (p)', onset: 'p', hasDagesh: true },
-  { id: 'feh', he: 'פ', label: 'Feh (f)', onset: 'f' },
-  { id: 'tzadi', he: 'צ', label: 'Tzadi (tz)', onset: 'tz' },
-  { id: 'kuf', he: 'ק', label: 'Kuf (k)', onset: 'k' },
-  { id: 'resh', he: 'ר', label: 'Resh (r)', onset: 'r', isGuttural: true },
-  { id: 'shin', he: 'שׁ', label: 'Shin (sh)', onset: 'sh' },
-  { id: 'sin', he: 'שׂ', label: 'Sin (s)', onset: 's' },
-  {
-    id: 'tav-hard',
-    he: 'תּ',
-    label: 'Hard Tav (t)',
-    onset: 't',
-    hasDagesh: true,
-    altNote: 'With dagesh (always "t").',
-  },
-  {
-    id: 'tav-soft',
-    he: 'ת',
-    label: 'Soft Tav (t)',
-    onset: 't',
-    altNote: 'Pronounced "t" in Edot HaMizrach ("s" in Ashkenazi, "th" in Yemenite).',
-  },
-];
-
-export function combineConsonantAndVowel(
-  consonant: SyllableConsonant,
-  vowel: NikkudItem,
-): { hebrew: string; reading: string; note?: string } {
-  let hebrew = '';
-
-  if (vowel.materLetter === 'vav-cholam') {
-    hebrew = `${consonant.he}וֹ`;
-  } else if (vowel.materLetter === 'vav-shuruk') {
-    hebrew = `${consonant.he}וּ`;
-  } else if (vowel.materLetter === 'yud-chirik') {
-    hebrew = `${consonant.he}\u05B4י`;
-  } else if (vowel.materLetter === 'yud-tzere') {
-    hebrew = `${consonant.he}\u05B5י`;
-  } else {
-    hebrew = `${consonant.he}${vowel.mark}`.normalize('NFC');
-  }
-
-  let reading = '';
-  if (vowel.isShva) {
-    reading = consonant.isSilent
-      ? 'silent / short "e" (rare on א/ע)'
-      : `${consonant.onset}e- (Shva Na) or ${consonant.onset || '—'} (Shva Nach)`;
-  } else {
-    reading = `${consonant.onset}${vowel.phoneticSuffix}`;
-  }
-
-  const notes: string[] = [];
-  if (consonant.altNote) {
-    notes.push(consonant.altNote);
-  }
-  if (vowel.id === 'kamatz') {
-    notes.push('Read as "ah" (Kamatz Gadol), or "o" if in a closed unstressed syllable (Kamatz Katan).');
-  }
-  if (vowel.isChataf && !consonant.isGuttural) {
-    notes.push('Grammar note: in real Hebrew words, Chataf vowels appear almost exclusively under gutturals (א ה ח ע).');
-  }
-
-  return {
-    hebrew,
-    reading,
-    note: notes.length > 0 ? notes.join(' ') : undefined,
-  };
-}
-
 export const ALEF_BET_SOURCES: SourceSection[] = [
   {
     label: 'Hebrew Letters & Nikkudot',
@@ -1415,7 +1316,7 @@ export const ALEF_BET_SOURCES: SourceSection[] = [
         title: 'AI-generated (Original Instructional Content)',
         license: 'CC0 / Original Project Content (No Third-Party Copyrighted Material)',
         notes:
-          'Original explanations, look-alike distinctions, reading rules, quiz prompts, and word-level English glosses authored from scratch for Easy Siddur.',
+          'Original explanations, look-alike distinctions, reading rules, and word-level English glosses authored from scratch for Easy Siddur.',
       },
     ],
   },
@@ -1426,7 +1327,7 @@ export const ALEF_BET_SOURCES: SourceSection[] = [
         title: 'AI-generated (Edot HaMizrach)',
         license: 'CC0 / Original Project Content (No Third-Party Copyrighted Material)',
         notes:
-          'Phonetic transliteration and syllable combiner rules authored from scratch following Edot HaMizrach (Sephardic) pronunciation, including kamatz katan (“o”), shva na vs. shva nach, and historical notes on soft Tav vs. hard Tav.',
+          'Phonetic transliteration and pronunciation guides authored from scratch following Edot HaMizrach (Sephardic) pronunciation, including kamatz katan (“o”), shva na vs. shva nach, and historical notes on soft Tav vs. hard Tav.',
       },
     ],
   },

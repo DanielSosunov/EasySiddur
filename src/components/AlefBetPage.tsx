@@ -1,25 +1,11 @@
-import {
-  ArrowRight,
-  BookOpen,
-  CheckCircle2,
-  FlaskConical,
-  HelpCircle,
-  Info,
-  RotateCcw,
-  Sparkles,
-  Trophy,
-  X,
-  XCircle,
-} from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ArrowRight, Info, Sparkles, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ALEF_BET_SOURCES,
-  combineConsonantAndVowel,
   HARD_SOFT_ENTRIES,
   HEBREW_LETTERS,
   NIKKUD_ITEMS,
   READING_RULES,
-  SYLLABLE_CONSONANTS,
   VOWEL_GROUPS,
   type HebrewLetterItem,
   type NikkudItem,
@@ -30,26 +16,6 @@ import { SourcesFooter } from './SourcesFooter';
 interface AlefBetPageProps {
   settings: ReaderSettings;
   onGoToPray?: () => void;
-}
-
-type PageTab = 'guide' | 'lab' | 'quiz';
-type QuizCategory = 'all' | 'letters' | 'hard-soft' | 'nikkud' | 'syllables';
-
-interface QuizOption {
-  id: string;
-  label: string;
-  sublabel?: string;
-}
-
-interface QuizQuestion {
-  id: string;
-  categoryLabel: string;
-  prompt: string;
-  stimulusHe?: string;
-  stimulusLabel?: string;
-  options: QuizOption[];
-  correctId: string;
-  explanation: string;
 }
 
 const FONT_CLASS: Record<HebrewFont, string> = {
@@ -72,244 +38,10 @@ const QUICK_JUMP_LINKS = [
   { id: 'ab-rules', label: 'Reading Rules' },
 ];
 
-function shuffleArray<T>(items: readonly T[]): T[] {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
-
-function pickRandom<T>(items: readonly T[]): T {
-  return items[Math.floor(Math.random() * items.length)];
-}
-
-function buildQuizQuestion(category: QuizCategory, previousId?: string): QuizQuestion {
-  const effectiveCategory: Exclude<QuizCategory, 'all'> =
-    category === 'all'
-      ? pickRandom(['letters', 'hard-soft', 'nikkud', 'syllables'])
-      : category;
-
-  for (let attempt = 0; attempt < 8; attempt += 1) {
-    let q: QuizQuestion;
-
-    if (effectiveCategory === 'letters') {
-      const pool = [
-        ...HEBREW_LETTERS.map((l) => ({
-          id: `letter-${l.id}`,
-          he: l.char,
-          label: l.name,
-          sublabel: l.shortSound,
-          note: l.notes,
-        })),
-        ...HEBREW_LETTERS.filter((l) => l.sofit).map((l) => ({
-          id: `sofit-${l.id}`,
-          he: l.sofit!.char,
-          label: l.sofit!.name,
-          sublabel: `final ${l.shortSound}`,
-          note: l.sofit!.note,
-        })),
-      ];
-      const target = pickRandom(pool);
-      const distractors = shuffleArray(
-        pool.filter((item) => item.id !== target.id && item.label !== target.label),
-      ).slice(0, 3);
-      q = {
-        id: target.id,
-        categoryLabel: 'Alphabet & Final Forms',
-        prompt: 'Which Hebrew letter is shown?',
-        stimulusHe: target.he,
-        options: shuffleArray([
-          { id: target.id, label: target.label, sublabel: target.sublabel },
-          ...distractors.map((d) => ({ id: d.id, label: d.label, sublabel: d.sublabel })),
-        ]),
-        correctId: target.id,
-        explanation: `${target.he} is ${target.label}. ${target.note}`,
-      };
-    } else if (effectiveCategory === 'hard-soft') {
-      const pairs = [
-        {
-          id: 'hs-bet',
-          he: 'בּ',
-          answer: 'b (Hard Bet)',
-          distractors: ['v (Soft Vet)', 'k (Hard Kaf)', 'p (Hard Peh)'],
-          explanation: 'With a center dot (dagesh), בּ is pronounced "b". Without the dot (ב), it is "v".',
-        },
-        {
-          id: 'hs-vet',
-          he: 'ב',
-          answer: 'v (Soft Vet)',
-          distractors: ['b (Hard Bet)', 'ch (Soft Chaf)', 'f (Soft Feh)'],
-          explanation: 'Without a center dot, ב is Soft Vet and is pronounced "v".',
-        },
-        {
-          id: 'hs-kaf',
-          he: 'כּ',
-          answer: 'k (Hard Kaf)',
-          distractors: ['ch (Soft Chaf)', 'b (Hard Bet)', 'g (Gimel)'],
-          explanation: 'With a center dot, כּ is Hard Kaf ("k"). Without the dot (כ / ך), it is "ch".',
-        },
-        {
-          id: 'hs-chaf',
-          he: 'כ',
-          answer: 'ch (Soft Chaf)',
-          distractors: ['k (Hard Kaf)', 'v (Soft Vet)', 'f (Soft Feh)'],
-          explanation: 'Without a center dot, כ is Soft Chaf, pronounced as a guttural "ch" (as in Bach).',
-        },
-        {
-          id: 'hs-peh',
-          he: 'פּ',
-          answer: 'p (Hard Peh)',
-          distractors: ['f (Soft Feh)', 'k (Hard Kaf)', 'b (Hard Bet)'],
-          explanation: 'With a center dot, פּ is Hard Peh ("p"). Without the dot (פ / ף), it is "f".',
-        },
-        {
-          id: 'hs-feh',
-          he: 'פ',
-          answer: 'f (Soft Feh)',
-          distractors: ['p (Hard Peh)', 'v (Soft Vet)', 'ch (Soft Chaf)'],
-          explanation: 'Without a center dot, פ is Soft Feh ("f").',
-        },
-        {
-          id: 'hs-tav-hard',
-          he: 'תּ',
-          answer: 't (Hard Tav)',
-          distractors: ['s (Samech)', 'd (Dalet)', 'ch (Chet)'],
-          explanation: 'Hard Tav (תּ) has a center dot and is pronounced "t" (as in בַּתּוֹרָה ba-to-RAH).',
-        },
-        {
-          id: 'hs-tav-soft',
-          he: 'ת',
-          answer: 't in Edot HaMizrach (Soft Tav)',
-          distractors: ['f (Soft Feh)', 'v (Soft Vet)', 'sh (Shin)'],
-          explanation:
-            'Soft Tav (ת, without a dot) is also pronounced "t" in Edot HaMizrach & Modern Hebrew (and "s" in Ashkenazi, "th" in Yemenite).',
-        },
-        {
-          id: 'hs-shin',
-          he: 'שׁ',
-          answer: 'sh (Shin — dot on right)',
-          distractors: ['s (Sin — dot on left)', 't (Tav)', 'tz (Tzadi)'],
-          explanation: 'When the dot sits on the top-right branch (שׁ), the letter is Shin ("sh").',
-        },
-        {
-          id: 'hs-sin',
-          he: 'שׂ',
-          answer: 's (Sin — dot on left)',
-          distractors: ['sh (Shin — dot on right)', 'z (Zayin)', 't (Tav)'],
-          explanation: 'When the dot sits on the top-left branch (שׂ), the letter is Sin ("s").',
-        },
-      ];
-      const target = pickRandom(pairs);
-      q = {
-        id: target.id,
-        categoryLabel: 'Hard vs. Soft & Dots',
-        prompt: 'How is this marked letter pronounced in Edot HaMizrach?',
-        stimulusHe: target.he,
-        options: shuffleArray([
-          { id: 'correct', label: target.answer },
-          ...target.distractors.map((d, idx) => ({ id: `d-${idx}`, label: d })),
-        ]),
-        correctId: 'correct',
-        explanation: target.explanation,
-      };
-    } else if (effectiveCategory === 'nikkud') {
-      const target = pickRandom(NIKKUD_ITEMS);
-      const distractors = shuffleArray(
-        NIKKUD_ITEMS.filter(
-          (item) => item.id !== target.id && item.soundLabel !== target.soundLabel,
-        ),
-      ).slice(0, 3);
-      q = {
-        id: `nikkud-${target.id}`,
-        categoryLabel: 'Vowels (Nikkudot)',
-        prompt: 'Which vowel (nikkud) and sound is shown?',
-        stimulusHe: target.sample,
-        options: shuffleArray([
-          { id: target.id, label: target.name, sublabel: target.soundLabel },
-          ...distractors.map((d) => ({
-            id: d.id,
-            label: d.name,
-            sublabel: d.soundLabel,
-          })),
-        ]),
-        correctId: target.id,
-        explanation: `${target.name} (${target.sample}) makes the "${target.soundLabel}" sound. ${target.description}`,
-      };
-    } else {
-      const consonantPool = SYLLABLE_CONSONANTS.filter((c) => !c.isSilent);
-      const vowelPool = NIKKUD_ITEMS.filter(
-        (v) =>
-          !v.isShva &&
-          !v.isChataf &&
-          ['kamatz', 'patach', 'segol', 'tzere-malei', 'chirik-malei', 'cholam-malei', 'kubutz', 'shuruk'].includes(
-            v.id,
-          ),
-      );
-      const consonant = pickRandom(consonantPool);
-      const vowel = pickRandom(vowelPool);
-      const combined = combineConsonantAndVowel(consonant, vowel);
-
-      const usedReadings = new Set<string>([combined.reading]);
-      const distractorOpts: QuizOption[] = [];
-      let safety = 0;
-      while (distractorOpts.length < 3 && safety < 50) {
-        safety += 1;
-        const rc = pickRandom(consonantPool);
-        const rv = pickRandom(vowelPool);
-        const rCombined = combineConsonantAndVowel(rc, rv);
-        if (!usedReadings.has(rCombined.reading)) {
-          usedReadings.add(rCombined.reading);
-          distractorOpts.push({
-            id: `opt-${distractorOpts.length}`,
-            label: rCombined.reading,
-          });
-        }
-      }
-
-      q = {
-        id: `syl-${consonant.id}-${vowel.id}`,
-        categoryLabel: 'Syllable Reading',
-        prompt: 'How do you read this letter + vowel syllable?',
-        stimulusHe: combined.hebrew,
-        options: shuffleArray([
-          { id: 'correct', label: combined.reading },
-          ...distractorOpts,
-        ]),
-        correctId: 'correct',
-        explanation: `${consonant.label} + ${vowel.name} (${vowel.soundLabel}) = "${combined.reading}".${
-          combined.note ? ` ${combined.note}` : ''
-        }`,
-      };
-    }
-
-    if (q.id !== previousId || attempt === 7) {
-      return q;
-    }
-  }
-
-  return buildQuizQuestion('letters');
-}
-
 export function AlefBetPage({ settings, onGoToPray }: AlefBetPageProps) {
-  const [activeTab, setActiveTab] = useState<PageTab>('guide');
   const [previewFont, setPreviewFont] = useState<HebrewFont>(settings.hebrewFont);
   const [selectedLetter, setSelectedLetter] = useState<HebrewLetterItem | null>(null);
   const [selectedNikkud, setSelectedNikkud] = useState<NikkudItem | null>(null);
-
-  // Syllable Lab state
-  const [labConsonantId, setLabConsonantId] = useState<string>('tav-hard');
-  const [labVowelId, setLabVowelId] = useState<string>('kamatz');
-
-  // Quiz state
-  const [quizCategory, setQuizCategory] = useState<QuizCategory>('all');
-  const [question, setQuestion] = useState<QuizQuestion>(() => buildQuizQuestion('all'));
-  const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
-  const [answeredCount, setAnsweredCount] = useState(0);
-  const [correctCount, setCorrectCount] = useState(0);
-  const [streak, setStreak] = useState(0);
-  const [bestStreak, setBestStreak] = useState(0);
 
   useEffect(() => {
     setPreviewFont(settings.hebrewFont);
@@ -328,101 +60,6 @@ export function AlefBetPage({ settings, onGoToPray }: AlefBetPageProps) {
   }, [selectedLetter, selectedNikkud]);
 
   const fontClass = FONT_CLASS[previewFont];
-
-  const labConsonant = useMemo(
-    () =>
-      SYLLABLE_CONSONANTS.find((c) => c.id === labConsonantId) ?? SYLLABLE_CONSONANTS[0],
-    [labConsonantId],
-  );
-  const labVowel = useMemo(
-    () => NIKKUD_ITEMS.find((v) => v.id === labVowelId) ?? NIKKUD_ITEMS[0],
-    [labVowelId],
-  );
-  const labResult = useMemo(
-    () => combineConsonantAndVowel(labConsonant, labVowel),
-    [labConsonant, labVowel],
-  );
-
-  // Hard/Soft sibling preview inside Syllable Lab when applicable
-  const hardSoftContrast = useMemo(() => {
-    const pairMap: Record<string, string> = {
-      bet: 'vet',
-      vet: 'bet',
-      kaf: 'chaf',
-      chaf: 'kaf',
-      peh: 'feh',
-      feh: 'peh',
-      'tav-hard': 'tav-soft',
-      'tav-soft': 'tav-hard',
-      shin: 'sin',
-      sin: 'shin',
-    };
-    const partnerId = pairMap[labConsonant.id];
-    if (!partnerId) return null;
-    const partner = SYLLABLE_CONSONANTS.find((c) => c.id === partnerId);
-    if (!partner) return null;
-    const partnerCombined = combineConsonantAndVowel(partner, labVowel);
-    return { partner, ...partnerCombined };
-  }, [labConsonant, labVowel]);
-
-  const openLetterInLab = useCallback((letter: HebrewLetterItem) => {
-    const matchMap: Record<string, string> = {
-      bet: 'bet',
-      kaf: 'kaf',
-      peh: 'peh',
-      shin: 'shin',
-      tav: 'tav-hard',
-    };
-    const targetId = matchMap[letter.id] ?? letter.id;
-    if (SYLLABLE_CONSONANTS.some((c) => c.id === targetId)) {
-      setLabConsonantId(targetId);
-    }
-    setSelectedLetter(null);
-    setActiveTab('lab');
-  }, []);
-
-  const openVowelInLab = useCallback((vowel: NikkudItem) => {
-    setLabVowelId(vowel.id);
-    if (vowel.isChataf) {
-      setLabConsonantId('alef');
-    }
-    setSelectedNikkud(null);
-    setActiveTab('lab');
-  }, []);
-
-  const handleSelectQuizOption = (optionId: string) => {
-    if (selectedOptionId !== null) return;
-    setSelectedOptionId(optionId);
-    setAnsweredCount((c) => c + 1);
-    if (optionId === question.correctId) {
-      setCorrectCount((c) => c + 1);
-      setStreak((s) => {
-        const next = s + 1;
-        setBestStreak((b) => Math.max(b, next));
-        return next;
-      });
-    } else {
-      setStreak(0);
-    }
-  };
-
-  const handleNextQuestion = (nextCategory: QuizCategory = quizCategory) => {
-    setSelectedOptionId(null);
-    setQuestion((prev) => buildQuizQuestion(nextCategory, prev.id));
-  };
-
-  const handleChangeQuizCategory = (nextCategory: QuizCategory) => {
-    setQuizCategory(nextCategory);
-    handleNextQuestion(nextCategory);
-  };
-
-  const handleResetQuiz = () => {
-    setAnsweredCount(0);
-    setCorrectCount(0);
-    setStreak(0);
-    setSelectedOptionId(null);
-    setQuestion((prev) => buildQuizQuestion(quizCategory, prev.id));
-  };
 
   const sofitLetters = useMemo(
     () => HEBREW_LETTERS.filter((letter) => letter.sofit),
@@ -450,58 +87,8 @@ export function AlefBetPage({ settings, onGoToPray }: AlefBetPageProps) {
           </div>
         </div>
 
-        {/* Mode Switcher & Font Previewer */}
-        <div className="no-print mt-5 flex flex-wrap items-center justify-between gap-3">
-          <div
-            role="tablist"
-            aria-label="Alphabet learning modes"
-            className="inline-flex items-center gap-1 rounded-xl border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] p-1 shadow-sm"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'guide'}
-              onClick={() => setActiveTab('guide')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                activeTab === 'guide'
-                  ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-[#1C1A17]'
-                  : 'text-ink-700 dark:text-white/75 hover:bg-parchment-100 dark:hover:bg-white/10'
-              }`}
-            >
-              <BookOpen className="h-3.5 w-3.5" />
-              <span>Guide</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'lab'}
-              onClick={() => setActiveTab('lab')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                activeTab === 'lab'
-                  ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-[#1C1A17]'
-                  : 'text-ink-700 dark:text-white/75 hover:bg-parchment-100 dark:hover:bg-white/10'
-              }`}
-            >
-              <FlaskConical className="h-3.5 w-3.5" />
-              <span>Syllable Lab</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'quiz'}
-              onClick={() => setActiveTab('quiz')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                activeTab === 'quiz'
-                  ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-[#1C1A17]'
-                  : 'text-ink-700 dark:text-white/75 hover:bg-parchment-100 dark:hover:bg-white/10'
-              }`}
-            >
-              <HelpCircle className="h-3.5 w-3.5" />
-              <span>Practice Quiz</span>
-            </button>
-          </div>
-
-          {/* Font preview selector */}
+        {/* Font preview selector */}
+        <div className="no-print mt-4 flex flex-wrap items-center justify-end gap-3">
           <div className="inline-flex items-center gap-1 rounded-xl border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] p-1">
             <span className="px-2 text-[11px] font-medium text-ink-500 dark:text-white/50">
               Font:
@@ -524,9 +111,8 @@ export function AlefBetPage({ settings, onGoToPray }: AlefBetPageProps) {
         </div>
       </div>
 
-      {/* === TAB 1: INTERACTIVE GUIDE === */}
-      {activeTab === 'guide' && (
-        <div className="space-y-12">
+      {/* Interactive Guide */}
+      <div className="space-y-12">
           {/* Quick-jump navigation pills */}
           <nav
             aria-label="Alphabet sections"
@@ -937,357 +523,29 @@ export function AlefBetPage({ settings, onGoToPray }: AlefBetPageProps) {
             </div>
           </section>
 
-          {/* CTA strip to Lab, Quiz, and Pray */}
-          <div className="no-print rounded-2xl border border-brass-500/30 bg-brass-500/[0.06] dark:bg-brass-500/10 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
-            <div className="space-y-0.5">
-              <div className="text-sm font-bold text-ink-900 dark:text-[#F1ECE2] flex items-center gap-1.5">
-                <Sparkles className="h-4 w-4 text-brass-600 dark:text-[#E2B869]" />
-                <span>Put it into practice</span>
+          {/* CTA strip to Pray */}
+          {onGoToPray && (
+            <div className="no-print rounded-2xl border border-brass-500/30 bg-brass-500/[0.06] dark:bg-brass-500/10 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-0.5">
+                <div className="text-sm font-bold text-ink-900 dark:text-[#F1ECE2] flex items-center gap-1.5">
+                  <Sparkles className="h-4 w-4 text-brass-600 dark:text-[#E2B869]" />
+                  <span>Ready to read prayers?</span>
+                </div>
+                <p className="text-xs text-ink-600 dark:text-white/70">
+                  Apply what you learned inside the Prayer Reader with Hebrew, transliteration, and word-by-word English.
+                </p>
               </div>
-              <p className="text-xs text-ink-600 dark:text-white/70">
-                Mix letters and vowels in the Syllable Lab, test yourself in the Quiz, or jump straight into praying.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => setActiveTab('lab')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-parchment-300 dark:border-white/15 bg-white dark:bg-[#1C1A17] px-3 py-2 text-xs font-semibold text-ink-900 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
-              >
-                <FlaskConical className="h-3.5 w-3.5" />
-                <span>Syllable Lab</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('quiz')}
+                onClick={onGoToPray}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-ink-900 dark:bg-brass-500 px-3.5 py-2 text-xs font-semibold text-parchment-50 dark:text-[#141311] hover:opacity-90 transition-opacity"
               >
-                <span>Take Practice Quiz</span>
+                <span>Open Prayer Reader</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
-              {onGoToPray && (
-                <button
-                  type="button"
-                  onClick={onGoToPray}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-brass-500/40 px-3 py-2 text-xs font-semibold text-brass-600 dark:text-[#E2B869] hover:bg-brass-500/10 transition-colors"
-                >
-                  <span>Open Prayer Reader</span>
-                </button>
-              )}
             </div>
-          </div>
+          )}
         </div>
-      )}
-
-      {/* === TAB 2: INTERACTIVE SYLLABLE LAB === */}
-      {activeTab === 'lab' && (
-        <div className="space-y-6">
-          {/* Live Result Display */}
-          <div className="rounded-2xl border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] p-5 sm:p-7 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-              <div>
-                <h2 className="text-sm font-bold text-ink-900 dark:text-[#F1ECE2]">
-                  Interactive Syllable Combiner
-                </h2>
-                <p className="text-xs text-ink-500 dark:text-white/55">
-                  Pick any consonant and any nikkud mark below to see how they combine and sound.
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {[
-                  { label: 'Hard תּ vs Soft ת', c: 'tav-hard', v: 'kamatz' },
-                  { label: 'בּ vs ב', c: 'bet', v: 'patach' },
-                  { label: 'כּ vs כ', c: 'kaf', v: 'cholam-malei' },
-                  { label: 'שׁ vs שׂ', c: 'shin', v: 'kamatz' },
-                ].map((preset) => (
-                  <button
-                    key={preset.label}
-                    type="button"
-                    onClick={() => {
-                      setLabConsonantId(preset.c);
-                      setLabVowelId(preset.v);
-                    }}
-                    className="rounded-full border border-parchment-200 dark:border-white/15 bg-parchment-50 dark:bg-white/5 px-2.5 py-1 text-[11px] font-medium text-ink-700 dark:text-white/75 hover:border-brass-500/60 transition-colors"
-                  >
-                    {preset.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-[1fr,auto] items-center rounded-2xl border border-parchment-200/80 dark:border-white/10 bg-parchment-50/70 dark:bg-white/[0.03] p-5">
-              <div className="flex flex-wrap items-center gap-5">
-                <div
-                  className={`hebrew-text ${fontClass} text-6xl sm:text-7xl text-ink-900 dark:text-[#F6F2EA] leading-normal px-3 py-1 rounded-xl bg-white dark:bg-[#141311] border border-parchment-200 dark:border-white/10 min-w-[6.5rem] text-center`}
-                  lang="he"
-                >
-                  {labResult.hebrew}
-                </div>
-                <div className="space-y-1 min-w-0 flex-1">
-                  <div className="text-xs uppercase tracking-wider font-semibold text-ink-500 dark:text-white/50">
-                    {labConsonant.label} + {labVowel.name}
-                  </div>
-                  <div className="font-translit text-2xl sm:text-3xl font-bold text-brass-600 dark:text-[#E2B869]">
-                    “{labResult.reading}”
-                  </div>
-                  {labResult.note && (
-                    <p className="text-xs text-ink-600 dark:text-white/70 leading-relaxed max-w-md pt-0.5">
-                      {labResult.note}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {hardSoftContrast && (
-                <button
-                  type="button"
-                  onClick={() => setLabConsonantId(hardSoftContrast.partner.id)}
-                  className="text-left rounded-xl border border-brass-500/35 bg-white dark:bg-[#171512] hover:bg-brass-500/5 px-3.5 py-2.5 transition-colors"
-                >
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-brass-600 dark:text-[#E2B869]">
-                    Compare Pair →
-                  </div>
-                  <div className="flex items-center gap-2.5 mt-1">
-                    <span
-                      className={`hebrew-text ${fontClass} text-3xl text-ink-900 dark:text-[#F6F2EA]`}
-                      lang="he"
-                    >
-                      {hardSoftContrast.hebrew}
-                    </span>
-                    <div>
-                      <div className="text-xs font-semibold text-ink-900 dark:text-[#F1ECE2]">
-                        {hardSoftContrast.partner.label}
-                      </div>
-                      <div className="font-translit text-xs font-bold text-brass-600 dark:text-[#E2B869]">
-                        “{hardSoftContrast.reading}”
-                      </div>
-                    </div>
-                  </div>
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Consonant & Vowel Pickers */}
-          <div className="grid gap-5 lg:grid-cols-2">
-            <div className="rounded-2xl border border-parchment-200 dark:border-white/10 bg-white dark:bg-[#1C1A17] p-4">
-              <div className="text-xs font-bold uppercase tracking-wider text-ink-700 dark:text-white/75 mb-3">
-                1. Choose Consonant (or Hard / Soft Variant)
-              </div>
-              <div className="grid grid-cols-4 sm:grid-cols-5 gap-1.5" dir="rtl">
-                {SYLLABLE_CONSONANTS.map((c) => {
-                  const selected = c.id === labConsonant.id;
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => setLabConsonantId(c.id)}
-                      className={`rounded-xl border px-2 py-2 text-center transition-all ${
-                        selected
-                          ? 'border-ink-900 bg-ink-900 text-parchment-50 dark:border-brass-500 dark:bg-brass-500 dark:text-[#141311] shadow-sm'
-                          : 'border-parchment-200 dark:border-white/10 bg-parchment-50/60 dark:bg-white/[0.03] text-ink-900 dark:text-[#F1ECE2] hover:border-brass-500/50'
-                      }`}
-                    >
-                      <div className={`hebrew-text ${fontClass} text-2xl leading-tight`} lang="he">
-                        {c.he}
-                      </div>
-                      <div
-                        className={`ltr-text text-[10px] truncate mt-0.5 ${
-                          selected
-                            ? 'text-parchment-100 dark:text-[#141311]/85 font-semibold'
-                            : 'text-ink-500 dark:text-white/55'
-                        }`}
-                      >
-                        {c.label.split(' ')[0]} {c.onset ? `(${c.onset})` : ''}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-parchment-200 dark:border-white/10 bg-white dark:bg-[#1C1A17] p-4">
-              <div className="text-xs font-bold uppercase tracking-wider text-ink-700 dark:text-white/75 mb-3">
-                2. Choose Nikkud (Vowel)
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                {NIKKUD_ITEMS.map((v) => {
-                  const selected = v.id === labVowel.id;
-                  return (
-                    <button
-                      key={v.id}
-                      type="button"
-                      onClick={() => setLabVowelId(v.id)}
-                      className={`rounded-xl border px-2.5 py-2 text-left flex items-center gap-2.5 transition-all ${
-                        selected
-                          ? 'border-ink-900 bg-ink-900 text-parchment-50 dark:border-brass-500 dark:bg-brass-500 dark:text-[#141311] shadow-sm'
-                          : 'border-parchment-200 dark:border-white/10 bg-parchment-50/60 dark:bg-white/[0.03] text-ink-900 dark:text-[#F1ECE2] hover:border-brass-500/50'
-                      }`}
-                    >
-                      <span
-                        className={`hebrew-text ${fontClass} text-2xl w-7 text-center shrink-0 leading-tight`}
-                        lang="he"
-                      >
-                        {v.sample}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="text-[11px] font-semibold truncate">{v.name}</div>
-                        <div
-                          className={`text-[10px] truncate ${
-                            selected
-                              ? 'text-parchment-100 dark:text-[#141311]/85'
-                              : 'text-brass-600 dark:text-[#E2B869]'
-                          }`}
-                        >
-                          {v.soundLabel}
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* === TAB 3: INTERACTIVE PRACTICE QUIZ === */}
-      {activeTab === 'quiz' && (
-        <div className="space-y-5">
-          {/* Category Filters & Scoreboard */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(
-                [
-                  { id: 'all', label: 'All Topics' },
-                  { id: 'letters', label: 'Letters & Sofit' },
-                  { id: 'hard-soft', label: 'Hard vs. Soft & Dots' },
-                  { id: 'nikkud', label: 'Nikkudot' },
-                  { id: 'syllables', label: 'Syllable Reading' },
-                ] as const
-              ).map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => handleChangeQuizCategory(cat.id)}
-                  className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
-                    quizCategory === cat.id
-                      ? 'border-ink-900 bg-ink-900 text-parchment-50 dark:border-brass-500 dark:bg-brass-500 dark:text-[#141311]'
-                      : 'border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] text-ink-700 dark:text-white/75 hover:border-brass-500/50'
-                  }`}
-                >
-                  {cat.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex items-center gap-3 text-xs">
-              <span className="inline-flex items-center gap-1 font-semibold text-ink-700 dark:text-white/80">
-                <Trophy className="h-3.5 w-3.5 text-brass-600 dark:text-[#E2B869]" />
-                Score: {correctCount}/{answeredCount}
-              </span>
-              <span className="text-ink-500 dark:text-white/55">
-                Streak: <strong>{streak}</strong> (Best {bestStreak})
-              </span>
-              {answeredCount > 0 && (
-                <button
-                  type="button"
-                  onClick={handleResetQuiz}
-                  className="inline-flex items-center gap-1 rounded-lg border border-parchment-200 dark:border-white/15 px-2 py-1 text-[11px] text-ink-600 dark:text-white/70 hover:bg-parchment-100 dark:hover:bg-white/10"
-                >
-                  <RotateCcw className="h-3 w-3" />
-                  <span>Reset</span>
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Question Card */}
-          <div className="rounded-2xl border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] p-5 sm:p-7 shadow-sm">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-brass-600 dark:text-[#E2B869] mb-1">
-              {question.categoryLabel}
-            </div>
-            <h2 className="text-base sm:text-lg font-semibold text-ink-900 dark:text-[#F1ECE2]">
-              {question.prompt}
-            </h2>
-
-            {question.stimulusHe && (
-              <div className="my-5 flex justify-center">
-                <div
-                  className={`hebrew-text ${fontClass} text-6xl sm:text-7xl text-ink-900 dark:text-[#F6F2EA] rounded-2xl border border-parchment-200 dark:border-white/10 bg-parchment-50/80 dark:bg-[#141311] px-8 py-4 min-w-[8rem] text-center leading-normal`}
-                  lang="he"
-                >
-                  {question.stimulusHe}
-                </div>
-              </div>
-            )}
-
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              {question.options.map((opt) => {
-                const isAnswered = selectedOptionId !== null;
-                const isSelected = selectedOptionId === opt.id;
-                const isCorrect = opt.id === question.correctId;
-
-                let stateClasses =
-                  'border-parchment-200 dark:border-white/15 bg-parchment-50/60 dark:bg-white/[0.03] hover:border-brass-500/60 text-ink-900 dark:text-[#F1ECE2]';
-                if (isAnswered) {
-                  if (isCorrect) {
-                    stateClasses =
-                      'border-emerald-500/60 bg-emerald-500/10 text-emerald-900 dark:text-emerald-200';
-                  } else if (isSelected) {
-                    stateClasses =
-                      'border-rose-500/60 bg-rose-500/10 text-rose-900 dark:text-rose-200';
-                  } else {
-                    stateClasses =
-                      'border-parchment-200/70 dark:border-white/10 opacity-55 text-ink-600 dark:text-white/55';
-                  }
-                }
-
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    disabled={isAnswered}
-                    onClick={() => handleSelectQuizOption(opt.id)}
-                    className={`rounded-xl border px-4 py-3 text-left transition-all flex items-center justify-between gap-2 ${stateClasses}`}
-                  >
-                    <div>
-                      <div className="text-sm font-semibold">{opt.label}</div>
-                      {opt.sublabel && (
-                        <div className="font-translit text-xs opacity-75 mt-0.5">
-                          {opt.sublabel}
-                        </div>
-                      )}
-                    </div>
-                    {isAnswered && isCorrect && (
-                      <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    )}
-                    {isAnswered && isSelected && !isCorrect && (
-                      <XCircle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            {selectedOptionId !== null && (
-              <div className="mt-5 pt-4 border-t border-parchment-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs sm:text-sm text-ink-700 dark:text-white/80 leading-relaxed flex-1 min-w-[14rem]">
-                  {question.explanation}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => handleNextQuestion()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-ink-900 dark:bg-brass-500 px-4 py-2 text-xs font-semibold text-parchment-50 dark:text-[#141311] hover:opacity-90 transition-opacity shrink-0"
-                >
-                  <span>Next Question</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
 
       {/* Footer Attribution (exact same format as /pray/aleinu) */}
       <SourcesFooter sections={ALEF_BET_SOURCES} />
@@ -1457,16 +715,6 @@ export function AlefBetPage({ settings, onGoToPray }: AlefBetPageProps) {
               </div>
             </div>
 
-            <div className="pt-1 flex justify-end">
-              <button
-                type="button"
-                onClick={() => openLetterInLab(selectedLetter)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-ink-900 dark:bg-brass-500 px-3.5 py-2 text-xs font-semibold text-parchment-50 dark:text-[#141311] hover:opacity-90 transition-opacity"
-              >
-                <FlaskConical className="h-3.5 w-3.5" />
-                <span>Practice in Syllable Lab</span>
-              </button>
-            </div>
           </div>
         </div>
       )}
@@ -1558,16 +806,6 @@ export function AlefBetPage({ settings, onGoToPray }: AlefBetPageProps) {
               </div>
             </div>
 
-            <div className="pt-1 flex justify-end">
-              <button
-                type="button"
-                onClick={() => openVowelInLab(selectedNikkud)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-ink-900 dark:bg-brass-500 px-3.5 py-2 text-xs font-semibold text-parchment-50 dark:text-[#141311] hover:opacity-90 transition-opacity"
-              >
-                <FlaskConical className="h-3.5 w-3.5" />
-                <span>Combine in Syllable Lab</span>
-              </button>
-            </div>
           </div>
         </div>
       )}
