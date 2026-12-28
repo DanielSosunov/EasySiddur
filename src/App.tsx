@@ -1,5 +1,6 @@
 import { Sparkles, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AlefBetPage } from './components/AlefBetPage';
 import { AmidahGame } from './components/AmidahGame';
 import { ExportDataPage } from './components/ExportDataPage';
 import { FlashcardSession } from './components/FlashcardSession';
@@ -39,6 +40,14 @@ function parseLocation(pathname: string, search = '', hash = ''): ParsedLocation
   const isShareRef = params.get('ref') === 'share';
   const hashSection = hash.startsWith('#sec-') ? hash.slice(5) : undefined;
 
+  if (
+    clean === '/alef-bet' ||
+    clean === '/alphabet' ||
+    clean === '/learn/alphabet' ||
+    clean === '/learn/alef-bet'
+  ) {
+    return { view: 'alef-bet', isShareRef };
+  }
   if (clean === '/kabbalah/shema') return { view: 'shema-kavana', isShareRef };
   if (clean === '/kabbalah/hitbodedut') return { view: 'hitbodedut', isShareRef };
   if (
@@ -66,6 +75,7 @@ function parseLocation(pathname: string, search = '', hash = ''): ParsedLocation
 }
 
 function buildPath(view: AppView, prayer: PrayerId): string {
+  if (view === 'alef-bet') return '/alef-bet';
   if (view === 'shema-kavana') return '/kabbalah/shema';
   if (view === 'hitbodedut') return '/kabbalah/hitbodedut';
   if (view === 'game-amidah') return '/game/amidah';
@@ -179,7 +189,9 @@ export default function App() {
     }
 
     const title =
-      activeView === 'shema-kavana'
+      activeView === 'alef-bet'
+        ? 'Learn the Hebrew Alphabet — Easy Siddur'
+        : activeView === 'shema-kavana'
         ? 'Shema Declaration (Kabbalah) — Easy Siddur'
         : activeView === 'hitbodedut'
           ? 'Hitbodedut: Personal Prayer (Kabbalah) — Easy Siddur'
@@ -195,7 +207,9 @@ export default function App() {
     document.title = title;
 
     const desc =
-      activeView === 'shema-kavana'
+      activeView === 'alef-bet'
+        ? 'Interactive guide to the 22 Hebrew letters, final forms, hard vs. soft letters, and nikkudot vowels (Edot HaMizrach).'
+        : activeView === 'shema-kavana'
         ? 'Guided Shema Yisrael kavana with posture, 3D Echad map, and Baruch Shem meditation.'
         : activeView === 'hitbodedut'
           ? 'Guided Hitbodedut (personal prayer in your own words) with a quiet timer, prompts, and Shema Koleinu tips.'
@@ -353,6 +367,9 @@ export default function App() {
         getStudyFilterLabel(activePrayer, studySectionId) ?? activePrayer.titleEn;
       return `Welcome to Easy Siddur — tap the card below to study ${targetName} with pronunciation & meaning. No account required.`;
     }
+    if (activeView === 'alef-bet') {
+      return 'Welcome to Easy Siddur — explore the Hebrew alphabet, nikkudot vowels, and interactive syllable lab. No account required.';
+    }
     if (activeView === 'game-amidah') {
       return 'Welcome to Easy Siddur — pick any Amidah blessing below to start learning Hebrew words & meaning. No account required.';
     }
@@ -419,6 +436,11 @@ export default function App() {
           onClearScrollTarget={() => setScrollTargetSection(null)}
           onChangeSeason={(season) => updateSettings({ season })}
           onChangeSpecialDay={(specialDay) => updateSettings({ specialDay })}
+        />
+      ) : activeView === 'alef-bet' ? (
+        <AlefBetPage
+          settings={settings}
+          onGoToPray={() => setActiveView('pray')}
         />
       ) : activeView === 'shema-kavana' ? (
         <ShemaKavana

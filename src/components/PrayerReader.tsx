@@ -13,6 +13,7 @@ import type {
 import { isConditionActive } from '../utils/conditions';
 import { formatHebrew } from '../utils/hebrew';
 import { AmidahOptionsBar } from './AmidahOptionsBar';
+import { SourcesFooter } from './SourcesFooter';
 
 interface PrayerReaderProps {
   prayer: Prayer;
@@ -343,79 +344,23 @@ export function PrayerReader({
       </div>
 
       {/* Footer Attribution */}
-      <footer className="mt-14 pt-6 border-t border-parchment-200 dark:border-white/10 text-xs text-ink-500 dark:text-white/45 leading-relaxed space-y-3">
-        <div className="space-y-2.5">
-          {(
-            [
-              { label: 'Hebrew', entries: prayer.sources?.hebrew },
-              { label: 'English (Sentence)', entries: prayer.sources?.englishSentence },
-              { label: 'English (Word-by-Word)', entries: prayer.sources?.englishWordByWord },
-              { label: 'Transliteration (Sentence)', entries: prayer.sources?.transliterationSentence },
-              { label: 'Transliteration (Word-by-Word)', entries: prayer.sources?.transliterationWordByWord },
-            ] as const
-          ).map(({ label, entries }) => (
-            <div key={label} className="space-y-0.5">
-              <div className="font-semibold text-ink-700 dark:text-white/70 uppercase tracking-wider text-[10px]">
-                {label}
-              </div>
-              {entries && entries.length > 0 ? (
-                <div className="space-y-1">
-                  {entries.map((src, idx) => (
-                    <div key={`${label}-${idx}`} className="space-y-0.5">
-                      <div>
-                        {src.url ? (
-                          <>
-                            <a
-                              href={src.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="underline decoration-parchment-300 dark:decoration-white/25 hover:text-brass-600 dark:hover:text-[#E2B869]"
-                            >
-                              {src.title}
-                            </a>{' '}
-                            <span className="break-all opacity-80">({src.url})</span>
-                          </>
-                        ) : (
-                          <span>{src.title}</span>
-                        )}
-                      </div>
-                      {(src.edition || src.license) && (
-                        <div className="flex flex-wrap gap-x-3 gap-y-0.5">
-                          {src.edition && <span>Edition: {src.edition}</span>}
-                          {src.license && (
-                            <span>
-                              License:{' '}
-                              {src.licenseUrl ? (
-                                <a
-                                  href={src.licenseUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="underline decoration-parchment-300 dark:decoration-white/25 hover:text-brass-600 dark:hover:text-[#E2B869]"
-                                >
-                                  {src.license}
-                                </a>
-                              ) : (
-                                src.license
-                              )}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                      {src.notes && <p className="opacity-85">{src.notes}</p>}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="opacity-75">
-                  {prayer.sources ? 'Not yet sourced.' : 'See attribution note below.'}
-                </p>
-              )}
-            </div>
-          ))}
-        </div>
-
-        {!prayer.sources && <p className="pt-1">{prayer.attribution}</p>}
-      </footer>
+      <SourcesFooter
+        sections={[
+          { label: 'Hebrew', entries: prayer.sources?.hebrew },
+          { label: 'English (Sentence)', entries: prayer.sources?.englishSentence },
+          { label: 'English (Word-by-Word)', entries: prayer.sources?.englishWordByWord },
+          {
+            label: 'Transliteration (Sentence)',
+            entries: prayer.sources?.transliterationSentence,
+          },
+          {
+            label: 'Transliteration (Word-by-Word)',
+            entries: prayer.sources?.transliterationWordByWord,
+          },
+        ]}
+        emptyMessage={prayer.sources ? 'Not yet sourced.' : 'See attribution note below.'}
+        fallbackAttribution={!prayer.sources ? prayer.attribution : undefined}
+      />
 
       {/* Word Info Popover */}
       {selectedWord && (

@@ -1,10 +1,10 @@
-import { BookOpen, ChevronDown, Database, ExternalLink, Gamepad2, GraduationCap, HeartHandshake, LayoutGrid, Map as MapIcon, Menu, MessageCircleHeart, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { BookOpen, ChevronDown, Database, ExternalLink, Gamepad2, GraduationCap, HeartHandshake, Languages, LayoutGrid, Map as MapIcon, Menu, MessageCircleHeart, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { NUSACH_OPTIONS, PRAYER_OPTIONS } from '../data/metadata';
 import type { PrayerId, ReaderSettings } from '../types/prayer';
 
-export type AppView = 'pray' | 'study' | 'game-amidah' | 'shema-kavana' | 'hitbodedut' | 'settings' | 'export-data';
+export type AppView = 'pray' | 'study' | 'game-amidah' | 'alef-bet' | 'shema-kavana' | 'hitbodedut' | 'settings' | 'export-data';
 export type AmidahViewMode = 'map' | 'list';
 
 interface TopBarProps {
@@ -81,7 +81,7 @@ export function TopBar({
 
   const isKavana = activeView === 'shema-kavana' || activeView === 'hitbodedut';
   const isGameMap = activeView === 'game-amidah' && amidahViewMode === 'map';
-  const showPrayerSelector = !isKavana && activeView !== 'game-amidah';
+  const showPrayerSelector = !isKavana && activeView !== 'game-amidah' && activeView !== 'alef-bet';
 
   return (
     <header
@@ -369,7 +369,21 @@ export function TopBar({
                   <span>Game - Amidah</span>
                 </button>
 
-                <div className="my-2 border-t border-parchment-200 dark:border-white/10" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChangeView('alef-bet');
+                    setSidebarOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors ${
+                    activeView === 'alef-bet'
+                      ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-white'
+                      : 'text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
+                  }`}
+                >
+                  <Languages className="h-4 w-4 shrink-0" />
+                  <span>Learn the Hebrew Alphabet</span>
+                </button>
 
                 <button
                   type="button"
@@ -415,8 +429,6 @@ export function TopBar({
                   <ExternalLink className="h-3.5 w-3.5 opacity-50 ml-auto shrink-0" aria-hidden="true" />
                 </a>
 
-                <div className="my-2 border-t border-parchment-200 dark:border-white/10" />
-
                 <button
                   type="button"
                   onClick={() => {
@@ -433,8 +445,6 @@ export function TopBar({
                   <span>Settings</span>
                 </button>
 
-                <div className="my-2 border-t border-parchment-200 dark:border-white/10" />
-
                 <button
                   type="button"
                   onClick={() => {
@@ -448,7 +458,7 @@ export function TopBar({
                   }`}
                 >
                   <Database className="h-4 w-4 shrink-0" />
-                  <span>Export Data</span>
+                  <span>Export / Import Data</span>
                 </button>
               </div>
             </nav>

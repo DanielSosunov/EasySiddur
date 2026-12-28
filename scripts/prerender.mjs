@@ -16,6 +16,7 @@ const ROUTES = [
   '/study/amidah',
   '/study/aleinu',
   '/game/amidah',
+  '/alef-bet',
   '/kabbalah/shema',
   '/kabbalah/hitbodedut',
   '/settings',

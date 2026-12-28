@@ -7,6 +7,7 @@ import {
   Gamepad2,
   RotateCcw,
   Share2,
+  Shuffle,
   Sparkles,
   Undo2,
   X,
@@ -32,6 +33,7 @@ import {
   INSERTION_FILTER_PREFIX,
   prayerHasSpecialInsertions,
   scheduleCard,
+  shuffleFlashcards,
 } from '../utils/flashcards';
 import { formatHebrew, stripNikud } from '../utils/hebrew';
 import type { ShareMilestone } from './ShareStoryModal';
@@ -50,6 +52,10 @@ interface FlashcardSessionProps {
   onResetDeck: (cardIds: string[]) => void;
   onBackToReader: () => void;
 }
+
+type StudyMode = 'he-en' | 'en-he';
+type PracticeScope = 'all' | 'studied';
+type PracticeRating = 'again' | 'got-it';
 
 const FONT_CLASS: Record<ReaderSettings['hebrewFont'], string> = {
   frank: 'font-he-frank',
@@ -127,10 +133,15 @@ export function FlashcardSession({
   const [selectedSectionId, setSelectedSectionId] = useState<string>(() =>
     resolveSectionId(initialSectionId),
   );
+  const [studyMode, setStudyMode] = useState<StudyMode>('he-en');
+  const [practiceScope, setPracticeScope] = useState<PracticeScope>('all');
   const [queue, setQueue] = useState<Flashcard[]>([]);
+  const [practiceQueue, setPracticeQueue] = useState<Flashcard[]>([]);
   const [isFlipped, setIsFlipped] = useState(false);
   const [showHint, setShowHint] = useState(false);
   const [reviewedCount, setReviewedCount] = useState(0);
+  const [practiceGotItCount, setPracticeGotItCount] = useState(0);
+  const [practiceAttempts, setPracticeAttempts] = useState(0);
   const [confirmReset, setConfirmReset] = useState(false);
   const [showProgressModal, setShowProgressModal] = useState(false);
   const [progressFilter, setProgressFilter] = useState<
@@ -144,6 +155,13 @@ export function FlashcardSession({
       reviewedCount: number;
     }[]
   >([]);
+  const [practiceHistory, setPracticeHistory] = useState<
+    {
+      queue: Flashcard[];
+      gotItCount: number;
+      attempts: number;
+    }[]
+  >([]);
 
   useEffect(() => {
     setSelectedSectionId(resolveSectionId(initialSectionId));
@@ -153,6 +171,17 @@ export function FlashcardSession({
     () => buildFlashcardDeck(prayer, selectedSectionId),
     [prayer, selectedSectionId],
   );
+
+  const studiedDeck = useMemo(
+    () => fullDeck.filter((card) => (progressMap[card.id]?.repetitions ?? 0) >= 1),
+    [fullDeck, progressMap],
+  );
+
+  const effectivePracticeScope: PracticeScope =
+    practiceScope === 'studied' && studiedDeck.length > 0 ? 'studied' : 'all';
+
+  const practiceDeck = effectivePracticeScope === 'studied' ? studiedDeck : fullDeck;
+  const isPracticeMode = studyMode === 'en-he';
 
   const stats = useMemo(
     () => getDeckStats(fullDeck, progressMap),
@@ -169,7 +198,7 @@ export function FlashcardSession({
     [weekdaySections, selectedSectionId],
   );
 
-  // Initialize or rebuild queue when prayer or section/insertion filter changes
+  // Initialize or rebuild main SRS queue when prayer or section/insertion filter changes
   useEffect(() => {
     const initialQueue = buildStudyQueue(fullDeck, progressMap);
     setQueue(initialQueue);
@@ -177,9 +206,24 @@ export function FlashcardSession({
     setReviewedCount(0);
     setConfirmReset(false);
     setHistory([]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prayer.id, prayer.nusach, selectedSectionId]);
 
+  // Initialize or rebuild extra practice queue without touching SRS progress
+  useEffect(() => {
+    const nextDeck = effectivePracticeScope === 'studied' ? studiedDeck : fullDeck;
+    setPracticeQueue(shuffleFlashcards(nextDeck));
+    setPracticeGotItCount(0);
+    setPracticeAttempts(0);
+    setPracticeHistory([]);
+    setIsFlipped(false);
+    setShowHint(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prayer.id, prayer.nusach, selectedSectionId, effectivePracticeScope]);
+
   const currentCard = queue[0] ?? null;
+  const currentPracticeCard = practiceQueue[0] ?? null;
+  const activeCard = isPracticeMode ? currentPracticeCard : currentCard;
   const currentProgress = currentCard ? progressMap[currentCard.id] : undefined;
 
   const handleRate = useCallback(
@@ -214,20 +258,98 @@ export function FlashcardSession({
       setReviewedCount((c) => c + 1);
       setIsFlipped(false);
     },
-    [currentCard, currentProgress, onUpdateProgress, queue, reviewedCount],
+    [currentCard, currentProgress, onCardRated, onUpdateProgress, queue, reviewedCount],
+  );
+
+  const handlePracticeRate = useCallback(
+    (rating: PracticeRating) => {
+      if (!currentPracticeCard) return;
+      setPracticeHistory((h) => [
+        ...h,
+        {
+          queue: practiceQueue,
+          gotItCount: practiceGotItCount,
+          attempts: practiceAttempts,
+        },
+      ]);
+
+      onCardRated?.();
+
+      setPracticeQueue((prev) => {
+        const [, ...rest] = prev;
+        if (rating === 'again') {
+          const insertAt = Math.min(3, rest.length);
+          const updated = [...rest];
+          updated.splice(insertAt, 0, currentPracticeCard);
+          return updated;
+        }
+        return rest;
+      });
+
+      if (rating === 'got-it') {
+        setPracticeGotItCount((c) => c + 1);
+      }
+      setPracticeAttempts((a) => a + 1);
+      setIsFlipped(false);
+      setShowHint(false);
+    },
+    [
+      currentPracticeCard,
+      onCardRated,
+      practiceAttempts,
+      practiceGotItCount,
+      practiceQueue,
+    ],
   );
 
   const handleUndo = useCallback(() => {
-    setHistory((prev) => {
-      if (prev.length === 0) return prev;
-      const last = prev[prev.length - 1];
-      onUpdateProgress(last.cardId, last.prevProgress);
-      setQueue(last.queue);
-      setReviewedCount(last.reviewedCount);
+    if (isPracticeMode) {
+      if (practiceHistory.length === 0) return;
+      const last = practiceHistory[practiceHistory.length - 1];
+      setPracticeHistory((prev) => prev.slice(0, -1));
+      setPracticeQueue(last.queue);
+      setPracticeGotItCount(last.gotItCount);
+      setPracticeAttempts(last.attempts);
       setIsFlipped(true);
-      return prev.slice(0, -1);
-    });
-  }, [onUpdateProgress]);
+      setShowHint(false);
+      return;
+    }
+
+    if (history.length === 0) return;
+    const last = history[history.length - 1];
+    setHistory((prev) => prev.slice(0, -1));
+    onUpdateProgress(last.cardId, last.prevProgress);
+    setQueue(last.queue);
+    setReviewedCount(last.reviewedCount);
+    setIsFlipped(true);
+  }, [history, isPracticeMode, onUpdateProgress, practiceHistory]);
+
+  const handleChangeStudyMode = (nextMode: StudyMode) => {
+    if (nextMode === studyMode) return;
+    setStudyMode(nextMode);
+    setIsFlipped(false);
+    setShowHint(false);
+    setConfirmReset(false);
+  };
+
+  const handleRestartPractice = () => {
+    setPracticeQueue(shuffleFlashcards(practiceDeck));
+    setPracticeGotItCount(0);
+    setPracticeAttempts(0);
+    setPracticeHistory([]);
+    setIsFlipped(false);
+    setShowHint(false);
+  };
+
+  const handleShufflePractice = () => {
+    if (practiceQueue.length === 0) {
+      handleRestartPractice();
+      return;
+    }
+    setPracticeQueue((prev) => shuffleFlashcards(prev));
+    setIsFlipped(false);
+    setShowHint(false);
+  };
 
   const handleStudyAll = () => {
     setQueue([...fullDeck]);
@@ -246,7 +368,7 @@ export function FlashcardSession({
     setHistory([]);
   };
 
-  // Keyboard shortcuts: Space/Enter to flip, 1-4 to rate, Z / Ctrl+Z to undo
+  // Keyboard shortcuts: Space/Enter to flip, 1-4 (or 1-2 in practice) to rate, Z to undo
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (
@@ -257,13 +379,21 @@ export function FlashcardSession({
         return;
       }
 
+      if (showProgressModal) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setShowProgressModal(false);
+        }
+        return;
+      }
+
       if ((e.key === 'z' || e.key === 'Z') && !e.shiftKey) {
         e.preventDefault();
         handleUndo();
         return;
       }
 
-      if (!currentCard) return;
+      if (!activeCard) return;
 
       if (e.code === 'Space' || e.code === 'Enter') {
         e.preventDefault();
@@ -274,22 +404,41 @@ export function FlashcardSession({
       }
 
       if (isFlipped) {
-        if (e.key === '1') handleRate('again');
-        else if (e.key === '2') handleRate('hard');
-        else if (e.key === '3') handleRate('good');
-        else if (e.key === '4') handleRate('easy');
+        if (isPracticeMode) {
+          if (e.key === '1') handlePracticeRate('again');
+          else if (e.key === '2') handlePracticeRate('got-it');
+        } else {
+          if (e.key === '1') handleRate('again');
+          else if (e.key === '2') handleRate('hard');
+          else if (e.key === '3') handleRate('good');
+          else if (e.key === '4') handleRate('easy');
+        }
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [currentCard, isFlipped, handleRate, handleUndo]);
+  }, [
+    activeCard,
+    handlePracticeRate,
+    handleRate,
+    handleUndo,
+    isFlipped,
+    isPracticeMode,
+    showProgressModal,
+  ]);
 
   const totalInSession = reviewedCount + queue.length;
-  const progressPct =
-    totalInSession > 0 ? Math.round((reviewedCount / totalInSession) * 100) : 100;
+  const progressPct = isPracticeMode
+    ? practiceDeck.length > 0
+      ? Math.round((practiceGotItCount / practiceDeck.length) * 100)
+      : 100
+    : totalInSession > 0
+      ? Math.round((reviewedCount / totalInSession) * 100)
+      : 100;
   const masteryPct =
     stats.total > 0 ? Math.round((stats.masteredCount / stats.total) * 100) : 0;
+  const canUndo = isPracticeMode ? practiceHistory.length > 0 : history.length > 0;
 
   const now = Date.now();
   const formatNextReview = (dueDate: number) => {
@@ -315,13 +464,13 @@ export function FlashcardSession({
     return fullDeck.filter((card) => getCardStatus(progressMap[card.id]) === progressFilter);
   }, [fullDeck, progressMap, progressFilter]);
 
-  const hebrewText = currentCard
+  const hebrewText = activeCard
     ? settings.showNikud
-      ? currentCard.he
-      : stripNikud(currentCard.he)
+      ? activeCard.he
+      : stripNikud(activeCard.he)
     : '';
 
-  const translitText = currentCard ? currentCard.tr : '';
+  const translitText = activeCard ? activeCard.tr : '';
 
   const triggerShare = () => {
     if (!onShareMilestone) return;
@@ -368,8 +517,18 @@ export function FlashcardSession({
             Study: {prayer.titleEn}
           </h1>
           <p className="text-xs text-ink-500 dark:text-white/60">
-            {stats.total} unique words · {stats.newCount} new · {stats.dueCount} due ·{' '}
-            {stats.masteredCount} mastered
+            {isPracticeMode ? (
+              <>
+                Extra practice · {practiceDeck.length}{' '}
+                {practiceDeck.length === 1 ? 'word' : 'words'} · doesn&apos;t change main
+                progress
+              </>
+            ) : (
+              <>
+                {stats.total} unique words · {stats.newCount} new · {stats.dueCount} due ·{' '}
+                {stats.masteredCount} mastered
+              </>
+            )}
           </p>
         </div>
 
@@ -456,7 +615,7 @@ export function FlashcardSession({
           <button
             type="button"
             onClick={handleUndo}
-            disabled={history.length === 0}
+            disabled={!canUndo}
             title="Undo last rating (Z)"
             className="inline-flex items-center gap-1 rounded-lg border border-parchment-200 dark:border-white/15 px-2.5 py-1.5 text-xs font-medium text-ink-600 dark:text-white/70 hover:bg-parchment-100 dark:hover:bg-white/10 disabled:opacity-40 disabled:pointer-events-none transition-colors"
           >
@@ -464,7 +623,17 @@ export function FlashcardSession({
             Undo
           </button>
 
-          {!confirmReset ? (
+          {isPracticeMode ? (
+            <button
+              type="button"
+              onClick={handleRestartPractice}
+              title="Restart this practice round"
+              className="inline-flex items-center gap-1 rounded-lg border border-parchment-200 dark:border-white/15 px-2.5 py-1.5 text-xs font-medium text-ink-600 dark:text-white/70 hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Restart
+            </button>
+          ) : !confirmReset ? (
             <button
               type="button"
               onClick={() => setConfirmReset(true)}
@@ -495,12 +664,100 @@ export function FlashcardSession({
         </div>
       </div>
 
+      {/* Study Direction Switcher & Practice Controls */}
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div
+          role="group"
+          aria-label="Study direction"
+          className="inline-flex items-center gap-0.5 rounded-xl border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] p-0.5 shadow-sm"
+        >
+          <button
+            type="button"
+            onClick={() => handleChangeStudyMode('he-en')}
+            className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+              !isPracticeMode
+                ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-[#1C1A17]'
+                : 'text-ink-600 dark:text-white/70 hover:bg-parchment-100 dark:hover:bg-white/10'
+            }`}
+          >
+            Hebrew → English
+          </button>
+          <button
+            type="button"
+            onClick={() => handleChangeStudyMode('en-he')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+              isPracticeMode
+                ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-[#1C1A17]'
+                : 'text-ink-600 dark:text-white/70 hover:bg-parchment-100 dark:hover:bg-white/10'
+            }`}
+          >
+            <span>English → Hebrew</span>
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none ${
+                isPracticeMode
+                  ? 'bg-white/20 text-parchment-50 dark:bg-[#1C1A17]/15 dark:text-[#1C1A17]'
+                  : 'bg-brass-500/15 text-brass-600 dark:text-[#E2B869]'
+              }`}
+            >
+              Extra
+            </span>
+          </button>
+        </div>
+
+        {isPracticeMode && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {studiedDeck.length > 0 && studiedDeck.length < fullDeck.length && (
+              <div
+                role="group"
+                aria-label="Practice word filter"
+                className="inline-flex items-center gap-0.5 rounded-lg border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] p-0.5"
+              >
+                <button
+                  type="button"
+                  onClick={() => setPracticeScope('all')}
+                  className={`rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
+                    effectivePracticeScope === 'all'
+                      ? 'bg-parchment-200/80 dark:bg-white/15 text-ink-900 dark:text-[#F1ECE2]'
+                      : 'text-ink-600 dark:text-white/65 hover:bg-parchment-100 dark:hover:bg-white/10'
+                  }`}
+                >
+                  All ({fullDeck.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPracticeScope('studied')}
+                  className={`rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
+                    effectivePracticeScope === 'studied'
+                      ? 'bg-parchment-200/80 dark:bg-white/15 text-ink-900 dark:text-[#F1ECE2]'
+                      : 'text-ink-600 dark:text-white/65 hover:bg-parchment-100 dark:hover:bg-white/10'
+                  }`}
+                >
+                  Studied ({studiedDeck.length})
+                </button>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={handleShufflePractice}
+              title="Shuffle remaining practice cards"
+              className="inline-flex items-center gap-1 rounded-lg border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] px-2.5 py-1.5 text-xs font-medium text-ink-600 dark:text-white/70 hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+            >
+              <Shuffle className="h-3.5 w-3.5" />
+              <span>Shuffle</span>
+            </button>
+          </div>
+        )}
+      </div>
+
       {/* Session Progress Bar */}
       <div className="shrink-0 mb-3">
         <div className="flex items-center justify-between text-[11px] text-ink-500 dark:text-white/55 mb-1.5">
-          <span>Session Progress</span>
+          <span>{isPracticeMode ? 'Practice Round' : 'Session Progress'}</span>
           <span>
-            {reviewedCount} / {totalInSession} ({queue.length} left)
+            {isPracticeMode
+              ? `${practiceGotItCount} / ${practiceDeck.length} (${practiceQueue.length} left)`
+              : `${reviewedCount} / ${totalInSession} (${queue.length} left)`}
           </span>
         </div>
         <div className="h-1.5 w-full rounded-full bg-parchment-200 dark:bg-white/10 overflow-hidden">
@@ -512,7 +769,7 @@ export function FlashcardSession({
       </div>
 
       {/* Active Flashcard or Completion State */}
-      {currentCard ? (
+      {activeCard ? (
         <div className="flex-1 flex flex-col justify-between gap-3">
           {/* Card Surface */}
           <div
@@ -534,7 +791,7 @@ export function FlashcardSession({
           >
             {/* Top-left section badge */}
             <span className="absolute top-4 left-4 rounded-full bg-parchment-100 dark:bg-white/10 px-2.5 py-0.5 text-[11px] font-medium text-ink-600 dark:text-white/70">
-              {currentCard.sectionTitleEn}
+              {activeCard.sectionTitleEn}
             </span>
 
             {/* Top-right hint toggle */}
@@ -561,36 +818,67 @@ export function FlashcardSession({
               </button>
             )}
 
-            {/* Hebrew Word */}
-            <div
-              dir="rtl"
-              style={{ fontSize: 'clamp(1.75rem, 6vw, 3.25rem)' }}
-              className={`${FONT_CLASS[settings.hebrewFont]} max-w-full break-words leading-snug text-ink-900 dark:text-[#F1ECE2] select-none`}
-            >
-              {hebrewText}
-            </div>
+            {/* Prompt Side */}
+            {isPracticeMode ? (
+              <div className="max-w-md space-y-2 select-none">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brass-600 dark:text-[#E2B869]">
+                  Translate to Hebrew
+                </p>
+                <div className="text-2xl sm:text-3xl font-semibold leading-snug text-ink-900 dark:text-[#F1ECE2] break-words">
+                  {activeCard.en}
+                </div>
+              </div>
+            ) : (
+              <div
+                dir="rtl"
+                style={{ fontSize: 'clamp(1.75rem, 6vw, 3.25rem)' }}
+                className={`${FONT_CLASS[settings.hebrewFont]} max-w-full break-words leading-snug text-ink-900 dark:text-[#F1ECE2] select-none`}
+              >
+                {hebrewText}
+              </div>
+            )}
 
             {/* Optional Hint on Front */}
             {!isFlipped && showHint && (
               <p className="mt-3 text-sm italic text-ink-500 dark:text-white/60">
-                {translitText}
+                {isPracticeMode ? `Hint: ${translitText}` : translitText}
               </p>
             )}
 
             {/* Back Content */}
             {isFlipped ? (
               <div className="mt-4 pt-4 border-t border-parchment-200 dark:border-white/10 w-full max-w-md space-y-1.5 animate-fadeIn">
-                <p className="text-sm sm:text-base font-medium text-brass-600 dark:text-brass-400">
-                  {translitText}
-                </p>
-                <p className="text-lg sm:text-xl font-semibold text-ink-900 dark:text-[#F1ECE2]">
-                  {currentCard.en}
-                </p>
-                {currentProgress && (
-                  <p className="text-[11px] text-ink-400 dark:text-white/40 pt-1">
-                    {currentProgress.repetitions} reps · {currentProgress.interval}d interval ·{' '}
-                    {currentProgress.easeFactor.toFixed(2)}× ease
-                  </p>
+                {isPracticeMode ? (
+                  <>
+                    <div
+                      dir="rtl"
+                      style={{ fontSize: 'clamp(1.75rem, 6vw, 3.25rem)' }}
+                      className={`${FONT_CLASS[settings.hebrewFont]} max-w-full break-words leading-snug text-ink-900 dark:text-[#F1ECE2]`}
+                    >
+                      {hebrewText}
+                    </div>
+                    <p className="text-sm sm:text-base font-medium text-brass-600 dark:text-brass-400">
+                      {translitText}
+                    </p>
+                    <p className="text-[11px] text-ink-400 dark:text-white/40 pt-1">
+                      Extra practice · main progress unchanged
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-sm sm:text-base font-medium text-brass-600 dark:text-brass-400">
+                      {translitText}
+                    </p>
+                    <p className="text-lg sm:text-xl font-semibold text-ink-900 dark:text-[#F1ECE2]">
+                      {activeCard.en}
+                    </p>
+                    {currentProgress && (
+                      <p className="text-[11px] text-ink-400 dark:text-white/40 pt-1">
+                        {currentProgress.repetitions} reps · {currentProgress.interval}d interval ·{' '}
+                        {currentProgress.easeFactor.toFixed(2)}× ease
+                      </p>
+                    )}
+                  </>
                 )}
               </div>
             ) : (
@@ -610,6 +898,31 @@ export function FlashcardSession({
             >
               Show Answer
             </button>
+          ) : isPracticeMode ? (
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+              <button
+                type="button"
+                onClick={() => handlePracticeRate('again')}
+                className="flex flex-col items-center justify-center rounded-xl border border-rose-300/80 dark:border-rose-500/30 bg-rose-50/80 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-500/20 py-2.5 px-3 transition-colors"
+              >
+                <span className="text-[11px] opacity-75 mb-0.5">See again soon</span>
+                <span className="text-xs sm:text-sm font-semibold">Try Again</span>
+                <span className="hidden sm:inline-block mt-0.5 text-[10px] opacity-50 font-mono">
+                  [1]
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handlePracticeRate('got-it')}
+                className="flex flex-col items-center justify-center rounded-xl border border-emerald-300/80 dark:border-emerald-500/30 bg-emerald-50/80 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 py-2.5 px-3 transition-colors"
+              >
+                <span className="text-[11px] opacity-75 mb-0.5">Done this round</span>
+                <span className="text-xs sm:text-sm font-semibold">Got It</span>
+                <span className="hidden sm:inline-block mt-0.5 text-[10px] opacity-50 font-mono">
+                  [2]
+                </span>
+              </button>
+            </div>
           ) : (
             <div className="grid grid-cols-4 gap-2 sm:gap-3">
               {RATINGS.map((r) => (
@@ -630,6 +943,73 @@ export function FlashcardSession({
               ))}
             </div>
           )}
+          </div>
+        </div>
+      ) : isPracticeMode ? (
+        /* Practice Round Complete */
+        <div className="flex-1 flex flex-col items-center justify-center text-center rounded-2xl border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] p-8">
+          <div className="h-12 w-12 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center justify-center mb-4">
+            <CheckCircle2 className="h-6 w-6" />
+          </div>
+          <h2 className="text-lg font-semibold text-ink-900 dark:text-[#F1ECE2]">
+            {practiceDeck.length === 0 ? 'No words available' : 'Practice round complete!'}
+          </h2>
+          <p className="mt-1.5 text-sm text-ink-500 dark:text-white/60 max-w-sm">
+            {practiceDeck.length === 0 ? (
+              'Try selecting a different section or filter above.'
+            ) : (
+              <>
+                You recalled all {practiceDeck.length}{' '}
+                {practiceDeck.length === 1 ? 'word' : 'words'} from English to Hebrew
+                {practiceAttempts > practiceDeck.length
+                  ? ` in ${practiceAttempts} attempts`
+                  : ''}{' '}
+                for{' '}
+                <span className="font-medium text-ink-800 dark:text-white/85">
+                  {getStudyFilterLabel(prayer, selectedSectionId) ?? prayer.titleEn}
+                </span>
+                . Your main spaced-repetition progress wasn&apos;t changed.
+              </>
+            )}
+          </p>
+
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            {practiceDeck.length > 0 && (
+              <button
+                type="button"
+                onClick={handleRestartPractice}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-ink-900 dark:bg-brass-500 px-4 py-2.5 text-sm font-semibold text-parchment-50 hover:opacity-95 transition-opacity"
+              >
+                <Shuffle className="h-4 w-4" />
+                <span>Practice Again</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => handleChangeStudyMode('he-en')}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-parchment-200 dark:border-white/15 px-4 py-2.5 text-sm font-medium text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+            >
+              <Sparkles className="h-4 w-4 text-brass-500" />
+              <span>Switch to Hebrew → English</span>
+            </button>
+            {prayer.id === 'amidah' && onOpenAmidahGame && (
+              <button
+                type="button"
+                onClick={onOpenAmidahGame}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-parchment-200 dark:border-white/15 px-4 py-2.5 text-sm font-medium text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+              >
+                <Gamepad2 className="h-4 w-4 text-brass-500" />
+                <span>Amidah Map</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onBackToReader}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-parchment-200 dark:border-white/15 px-4 py-2.5 text-sm font-medium text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+            >
+              <BookOpen className="h-4 w-4" />
+              Back to Prayer
+            </button>
           </div>
         </div>
       ) : (
@@ -668,6 +1048,16 @@ export function FlashcardSession({
               <Sparkles className="h-4 w-4 text-brass-500" />
               Study Ahead (All {fullDeck.length})
             </button>
+            {fullDeck.length > 0 && (
+              <button
+                type="button"
+                onClick={() => handleChangeStudyMode('en-he')}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-parchment-200 dark:border-white/15 px-4 py-2.5 text-sm font-medium text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+              >
+                <Shuffle className="h-4 w-4 text-brass-500" />
+                <span>Practice English → Hebrew</span>
+              </button>
+            )}
             {prayer.id === 'amidah' && onOpenAmidahGame && (
               <button
                 type="button"

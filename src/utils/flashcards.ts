@@ -188,6 +188,18 @@ export function buildFlashcardDeck(prayer: Prayer, filterId?: string): Flashcard
 }
 
 /**
+ * Return a new Fisher-Yates shuffled copy of the given flashcards.
+ */
+export function shuffleFlashcards(cards: Flashcard[]): Flashcard[] {
+  const copy = [...cards];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+/**
  * Compute deck statistics (new, due, mastered) for a list of cards.
  */
 export function getDeckStats(
