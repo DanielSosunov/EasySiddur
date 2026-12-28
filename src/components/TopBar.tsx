@@ -1,10 +1,10 @@
-import { BookOpen, ChevronDown, ExternalLink, Gamepad2, GraduationCap, HeartHandshake, LayoutGrid, Map as MapIcon, Menu, MessageCircleHeart, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { BookOpen, ChevronDown, Database, ExternalLink, Gamepad2, GraduationCap, HeartHandshake, LayoutGrid, Map as MapIcon, Menu, MessageCircleHeart, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { NUSACH_OPTIONS, PRAYER_OPTIONS } from '../data/metadata';
 import type { PrayerId, ReaderSettings } from '../types/prayer';
 
-export type AppView = 'pray' | 'study' | 'game-amidah' | 'shema-kavana' | 'hitbodedut' | 'settings';
+export type AppView = 'pray' | 'study' | 'game-amidah' | 'shema-kavana' | 'hitbodedut' | 'settings' | 'export-data';
 export type AmidahViewMode = 'map' | 'list';
 
 interface TopBarProps {
@@ -320,7 +320,7 @@ export function TopBar({
                 </button>
               </div>
 
-              <div className="p-3 space-y-1 flex-1">
+              <div className="p-3 space-y-1 flex-1 overflow-y-auto">
                 <button
                   type="button"
                   onClick={() => {
@@ -431,6 +431,24 @@ export function TopBar({
                 >
                   <SlidersHorizontal className="h-4 w-4" />
                   <span>Settings</span>
+                </button>
+
+                <div className="my-2 border-t border-parchment-200 dark:border-white/10" />
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSidebarOpen(false);
+                    onChangeView('export-data');
+                  }}
+                  className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                    activeView === 'export-data'
+                      ? 'bg-ink-900 text-white dark:bg-[#F1ECE2] dark:text-[#141311]'
+                      : 'text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
+                  }`}
+                >
+                  <Database className="h-4 w-4 shrink-0" />
+                  <span>Export Data</span>
                 </button>
               </div>
             </nav>

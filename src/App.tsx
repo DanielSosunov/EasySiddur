@@ -1,6 +1,7 @@
 import { Sparkles, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AmidahGame } from './components/AmidahGame';
+import { ExportDataPage } from './components/ExportDataPage';
 import { FlashcardSession } from './components/FlashcardSession';
 import Hitbodedut from './components/Hitbodedut';
 import { PrayerReader } from './components/PrayerReader';
@@ -12,10 +13,15 @@ import { getPrayer } from './data/prayers';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import type { FlashcardProgressMap } from './types/flashcard';
 import type { PrayerId, ReaderSettings, SpecialDay } from './types/prayer';
+import {
+  DEFAULT_GAME_STATS,
+  DEFAULT_SETTINGS,
+  VALID_PRAYERS,
+  type GameStatsStorage,
+} from './utils/backupData';
 import { getDefaultStudyFilter, getStudyFilterLabel } from './utils/flashcards';
 import { getStreakSummary, toLocalDateKey } from './utils/studyStreak';
 
-const VALID_PRAYERS: PrayerId[] = ['birkat-hatorah', 'shema', 'ashrei', 'amidah', 'aleinu'];
 const PRODUCTION_ORIGIN = 'https://www.easysiddur.com';
 
 interface ParsedLocation {
@@ -44,6 +50,9 @@ function parseLocation(pathname: string, search = '', hash = ''): ParsedLocation
     return { view: 'game-amidah', isShareRef };
   }
   if (clean === '/settings') return { view: 'settings', isShareRef };
+  if (clean === '/export-data' || clean === '/save-data') {
+    return { view: 'export-data', isShareRef };
+  }
 
   const prayMatch = clean.match(/^\/pray\/([^/]+)$/);
   if (prayMatch && VALID_PRAYERS.includes(prayMatch[1] as PrayerId)) {
@@ -61,33 +70,10 @@ function buildPath(view: AppView, prayer: PrayerId): string {
   if (view === 'hitbodedut') return '/kabbalah/hitbodedut';
   if (view === 'game-amidah') return '/game/amidah';
   if (view === 'settings') return '/settings';
+  if (view === 'export-data') return '/export-data';
   if (view === 'study') return `/study/${prayer}`;
   return `/pray/${prayer}`;
 }
-
-interface GameStatsStorage {
-  studyDays: string[];
-}
-
-const DEFAULT_GAME_STATS: GameStatsStorage = {
-  studyDays: [],
-};
-
-const DEFAULT_SETTINGS: ReaderSettings = {
-  nusach: 'edot-hamizrach',
-  prayer: 'aleinu',
-  showHebrew: true,
-  showTranslit: true,
-  showEnglish: true,
-  showNikud: true,
-  displayMode: 'vocab',
-  hebrewFont: 'frank',
-  textScale: 'md',
-  englishTextScale: 'md',
-  darkMode: false,
-  season: 'winter',
-  specialDay: 'none',
-};
 
 export default function App() {
   const initialRoute = useMemo(
@@ -201,9 +187,11 @@ export default function App() {
             ? 'Game - Amidah — Easy Siddur'
             : activeView === 'settings'
               ? 'Settings — Easy Siddur'
-              : activeView === 'study'
-                ? `Study ${activePrayer.titleEn} — Easy Siddur`
-                : `${activePrayer.titleEn} — Easy Siddur`;
+              : activeView === 'export-data'
+                ? 'Save Data — Easy Siddur'
+                : activeView === 'study'
+                  ? `Study ${activePrayer.titleEn} — Easy Siddur`
+                  : `${activePrayer.titleEn} — Easy Siddur`;
     document.title = title;
 
     const desc =
@@ -215,7 +203,9 @@ export default function App() {
             ? 'Track your word mastery across every piece of the Weekday Amidah and jump directly into study.'
             : activeView === 'settings'
               ? 'Customize text layers, Hebrew font, transliteration style, text size, and appearance.'
-              : `${activePrayer.titleEn} (${activePrayer.subtitle}) with Hebrew, transliteration, and English.`;
+              : activeView === 'export-data'
+                ? 'Export or import your Easy Siddur study progress, streaks, and reader settings.'
+                : `${activePrayer.titleEn} (${activePrayer.subtitle}) with Hebrew, transliteration, and English.`;
 
     let meta = document.querySelector('meta[name="description"]');
     if (!meta) {
@@ -459,6 +449,19 @@ export default function App() {
           onResetAllFlashcards={() => {
             setFlashcardProgress({});
             setGameStats(DEFAULT_GAME_STATS);
+          }}
+          onBackToReader={() => setActiveView('pray')}
+        />
+      ) : activeView === 'export-data' ? (
+        <ExportDataPage
+          settings={settings}
+          flashcardProgress={flashcardProgress}
+          gameStats={gameStats}
+          streakSummary={streakSummary}
+          onImportData={(next) => {
+            setSettings(next.settings);
+            setFlashcardProgress(next.flashcardProgress);
+            setGameStats(next.gameStats);
           }}
           onBackToReader={() => setActiveView('pray')}
         />

@@ -1,15 +1,20 @@
 import {
   BookOpen,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
   Flame,
   GraduationCap,
+  Info,
   LayoutGrid,
+  Lock,
   Map as MapIcon,
   Share2,
+  Sparkles,
   Trophy,
+  X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FlashcardProgressMap } from '../types/flashcard';
@@ -120,7 +125,70 @@ const SECTION_GROUPS: SectionGroupDef[] = [
 
 const MAP_WIDTH = 420;
 const MAP_HEIGHT = 1900;
-const XP_PER_LEVEL = 250;
+
+interface LevelMetrics {
+  seenWords: number;
+  completedStations: number;
+  masteredStations: number;
+}
+
+interface LevelTierDef {
+  level: number;
+  title: string;
+  requirement: string;
+  lightUpgrade: string;
+  isUnlocked: (m: LevelMetrics) => boolean;
+  progressText: (m: LevelMetrics) => string;
+  progressPct: (m: LevelMetrics) => number;
+}
+
+const LEVEL_TIERS: LevelTierDef[] = [
+  {
+    level: 1,
+    title: 'Seeker',
+    requirement: 'Start your Amidah journey',
+    lightUpgrade: 'Sanctuary Flame with pulsing golden beacon',
+    isUnlocked: () => true,
+    progressText: () => 'Unlocked',
+    progressPct: () => 100,
+  },
+  {
+    level: 2,
+    title: 'Apprentice',
+    requirement: 'Study your first word',
+    lightUpgrade: 'Adds 4 rotating starlight rays to your light',
+    isUnlocked: (m) => m.seenWords >= 1,
+    progressText: (m) => `${Math.min(m.seenWords, 1)} / 1 word`,
+    progressPct: (m) => (m.seenWords >= 1 ? 100 : 0),
+  },
+  {
+    level: 3,
+    title: 'Rising Learner',
+    requirement: 'Practice 3 stations completely',
+    lightUpgrade: 'Expands to an 8-ray radiant starlight halo',
+    isUnlocked: (m) => m.completedStations >= 3,
+    progressText: (m) => `${Math.min(m.completedStations, 3)} / 3 stations`,
+    progressPct: (m) => Math.min(100, Math.round((m.completedStations / 3) * 100)),
+  },
+  {
+    level: 4,
+    title: 'Devoted Scholar',
+    requirement: 'Practice 10 stations completely',
+    lightUpgrade: 'Brighter full-intensity rays & wider golden aura',
+    isUnlocked: (m) => m.completedStations >= 10,
+    progressText: (m) => `${Math.min(m.completedStations, 10)} / 10 stations`,
+    progressPct: (m) => Math.min(100, Math.round((m.completedStations / 10) * 100)),
+  },
+  {
+    level: 5,
+    title: 'Amidah Master',
+    requirement: 'Master 19 stations (7d+ retention)',
+    lightUpgrade: 'Golden Master Crown ring around your light',
+    isUnlocked: (m) => m.masteredStations >= 19,
+    progressText: (m) => `${Math.min(m.masteredStations, 19)} / 19 mastered`,
+    progressPct: (m) => Math.min(100, Math.round((m.masteredStations / 19) * 100)),
+  },
+];
 
 const NODE_LAYOUTS: Record<string, NodeLayout> = {
   // Opening
@@ -310,6 +378,7 @@ export function AmidahGame({
   };
   const [filter, setFilter] = useState<ProgressFilter>('all');
   const [mobileDetailsOpen, setMobileDetailsOpen] = useState(false);
+  const [showLevelsModal, setShowLevelsModal] = useState(false);
   const [arrivalPulse, setArrivalPulse] = useState<{
     x: number;
     y: number;
@@ -450,31 +519,22 @@ export function AmidahGame({
     overallWordStats.masteredCount * 25 +
     pieceCounts.completed * 50 +
     pieceCounts.mastered * 50;
-  const level = Math.floor(totalXp / XP_PER_LEVEL) + 1;
-  const xpIntoLevel = totalXp % XP_PER_LEVEL;
-  const levelPct = Math.round((xpIntoLevel / XP_PER_LEVEL) * 100);
 
-  const rankTier =
-    pieceCounts.mastered >= 19
-      ? 4
-      : pieceCounts.completed >= 10
-        ? 3
-        : pieceCounts.completed >= 3
-          ? 2
-          : overallWordStats.seenCount > 0
-            ? 1
-            : 0;
+  const levelMetrics: LevelMetrics = {
+    seenWords: overallWordStats.seenCount,
+    completedStations: pieceCounts.completed,
+    masteredStations: pieceCounts.mastered,
+  };
 
-  const rankLabel =
-    rankTier === 4
-      ? 'Amidah Master'
-      : rankTier === 3
-        ? 'Devoted Scholar'
-        : rankTier === 2
-          ? 'Rising Learner'
-          : rankTier === 1
-            ? 'Apprentice'
-            : 'Seeker';
+  let currentTier = LEVEL_TIERS[0];
+  for (const tier of LEVEL_TIERS) {
+    if (tier.isUnlocked(levelMetrics)) currentTier = tier;
+  }
+  const level = currentTier.level;
+  const rankTier = level - 1;
+  const rankLabel = currentTier.title;
+  const nextTier = LEVEL_TIERS.find((t) => t.level === level + 1);
+  const levelPct = nextTier ? nextTier.progressPct(levelMetrics) : 100;
 
   const overallStudiedPct =
     overallWordStats.total > 0
@@ -741,6 +801,15 @@ export function AmidahGame({
     };
   }, []);
 
+  useEffect(() => {
+    if (!showLevelsModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowLevelsModal(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showLevelsModal]);
+
   const handleShareOverall = () => {
     onShareMilestone({
       badgeLabel: 'AMIDAH PROGRESS',
@@ -819,12 +888,18 @@ export function AmidahGame({
               </button>
             </div>
 
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-brass-500/12 text-brass-600 dark:text-[#E2B869] px-2.5 py-1 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => setShowLevelsModal(true)}
+              aria-label="View levels and progression"
+              className="inline-flex items-center gap-1.5 rounded-full bg-brass-500/12 text-brass-600 dark:text-[#E2B869] px-2.5 py-1 text-xs font-semibold hover:bg-brass-500/20 transition-colors"
+            >
               <Trophy className="h-3.5 w-3.5" />
               <span>
                 Lv.{level} · {rankLabel} ({totalXp} XP)
               </span>
-            </div>
+              <Info className="h-3 w-3 opacity-75" />
+            </button>
           </div>
 
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -980,7 +1055,12 @@ export function AmidahGame({
             {/* Integrated In-Map Game HUD */}
             <div className="px-3.5 py-2.5 border-b border-parchment-300/70 dark:border-white/10 bg-[#F0E3C6]/80 dark:bg-[#211D17]/90 backdrop-blur-sm space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setShowLevelsModal(true)}
+                  aria-label="View levels and progression"
+                  className="flex items-center gap-2 min-w-0 rounded-xl px-1.5 py-1 -mx-1.5 -my-1 hover:bg-black/5 dark:hover:bg-white/10 transition-colors text-left"
+                >
                   <div className="h-7 w-7 rounded-lg bg-gradient-to-br from-amber-400 to-brass-600 text-white flex items-center justify-center shadow-sm shrink-0">
                     <Trophy className="h-3.5 w-3.5" />
                   </div>
@@ -990,20 +1070,21 @@ export function AmidahGame({
                       <span className="text-brass-600 dark:text-[#E2B869] truncate">
                         {rankLabel}
                       </span>
+                      <Info className="h-3 w-3 text-ink-500 dark:text-white/50 shrink-0" />
                     </div>
                     <div className="flex items-center gap-2 mt-0.5">
                       <div className="h-1.5 w-20 sm:w-24 rounded-full bg-parchment-300/80 dark:bg-white/15 overflow-hidden">
                         <div
                           className="h-full rounded-full bg-gradient-to-r from-amber-500 to-emerald-500 transition-all duration-300"
-                          style={{ width: `${Math.max(6, levelPct)}%` }}
+                          style={{ width: `${Math.max(8, levelPct)}%` }}
                         />
                       </div>
                       <span className="text-[10px] font-semibold text-ink-600 dark:text-white/60">
-                        {totalXp} XP
+                        {nextTier ? nextTier.progressText(levelMetrics) : `${totalXp} XP · Max`}
                       </span>
                     </div>
                   </div>
-                </div>
+                </button>
 
                 <div className="flex items-center gap-1.5">
                   <span className="inline-flex items-center gap-1 rounded-full bg-white/75 dark:bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-ink-800 dark:text-[#F1ECE2]">
@@ -2039,7 +2120,7 @@ export function AmidahGame({
                       />
                     </circle>
 
-                    {/* Orbiting Sparkles & Rotating Starlight Rays */}
+                    {/* Orbiting Sparkles & Rank-Unlocked Starlight Rays */}
                     <g>
                       <animateTransform
                         attributeName="transform"
@@ -2049,25 +2130,38 @@ export function AmidahGame({
                         dur="6s"
                         repeatCount="indefinite"
                       />
-                      <g
-                        stroke="#F59E0B"
-                        strokeOpacity={rankTier >= 2 ? 0.9 : 0.65}
-                        strokeWidth="1.9"
-                        strokeLinecap="round"
-                      >
-                        <line x1="0" y1="-27" x2="0" y2="-20" />
-                        <line x1="0" y1="19" x2="0" y2="26" />
-                        <line x1="-25" y1="0" x2="-18" y2="0" />
-                        <line x1="18" y1="0" x2="25" y2="0" />
-                        {rankTier >= 2 && (
-                          <>
-                            <line x1="-18" y1="-18" x2="-13" y2="-13" />
-                            <line x1="18" y1="-18" x2="13" y2="-13" />
-                            <line x1="-18" y1="18" x2="-13" y2="13" />
-                            <line x1="18" y1="18" x2="13" y2="13" />
-                          </>
-                        )}
-                      </g>
+                      {rankTier >= 1 && (
+                        <g
+                          stroke="#F59E0B"
+                          strokeOpacity={rankTier >= 3 ? 0.95 : 0.72}
+                          strokeWidth="1.9"
+                          strokeLinecap="round"
+                        >
+                          <line x1="0" y1="-27" x2="0" y2="-20" />
+                          <line x1="0" y1="19" x2="0" y2="26" />
+                          <line x1="-25" y1="0" x2="-18" y2="0" />
+                          <line x1="18" y1="0" x2="25" y2="0" />
+                          {rankTier >= 2 && (
+                            <>
+                              <line x1="-18" y1="-18" x2="-13" y2="-13" />
+                              <line x1="18" y1="-18" x2="13" y2="-13" />
+                              <line x1="-18" y1="18" x2="-13" y2="13" />
+                              <line x1="18" y1="18" x2="13" y2="13" />
+                            </>
+                          )}
+                        </g>
+                      )}
+                      {rankTier >= 4 && (
+                        <circle
+                          cx="0"
+                          cy="0"
+                          r="22"
+                          fill="none"
+                          stroke="#FDE047"
+                          strokeWidth="1.8"
+                          strokeDasharray="3 3"
+                        />
+                      )}
                       <circle cx="24" cy="0" r="2.2" fill="#FDE047" />
                       <circle cx="-12" cy="21" r="2" fill="#FBBF24" />
                       <circle cx="-12" cy="-21" r="1.8" fill="#FEF08A" />
@@ -2394,6 +2488,157 @@ export function AmidahGame({
               );
             })
           )}
+        </div>
+      )}
+
+      {/* Levels & Progression Modal */}
+      {showLevelsModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+          onClick={() => setShowLevelsModal(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Levels and progression"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg max-h-[82dvh] flex flex-col rounded-2xl border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] shadow-2xl overflow-hidden"
+          >
+            {/* Modal Header */}
+            <div className="shrink-0 flex items-center justify-between px-5 py-4 border-b border-parchment-200 dark:border-white/10 bg-parchment-50/70 dark:bg-white/[0.03]">
+              <div className="flex items-center gap-2.5">
+                <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-amber-400 to-brass-600 text-white flex items-center justify-center shadow-sm">
+                  <Trophy className="h-4 w-4" />
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-ink-900 dark:text-[#F6F2EA]">
+                    Levels &amp; Progression
+                  </h2>
+                  <p className="text-xs text-ink-500 dark:text-white/60">
+                    Lv.{level} · {rankLabel} · {totalXp} XP
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowLevelsModal(false)}
+                aria-label="Close levels guide"
+                className="rounded-lg p-1.5 text-ink-400 hover:text-ink-700 dark:text-white/50 dark:hover:text-white hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-5">
+              {/* Next Goal Banner */}
+              <div className="rounded-xl border border-brass-500/25 bg-brass-500/[0.07] dark:bg-[#231E15] p-3.5">
+                {nextTier ? (
+                  <>
+                    <div className="flex items-center justify-between gap-2 text-xs font-semibold text-ink-900 dark:text-[#F6F2EA]">
+                      <span>
+                        Next: Lv.{nextTier.level} · {nextTier.title}
+                      </span>
+                      <span className="text-brass-600 dark:text-[#E2B869]">
+                        {nextTier.progressText(levelMetrics)}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-ink-600 dark:text-white/65 mt-0.5">
+                      {nextTier.requirement} — {nextTier.lightUpgrade}
+                    </p>
+                    <div className="mt-2 h-2 w-full rounded-full bg-parchment-200 dark:bg-white/10 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-amber-500 to-emerald-500 transition-all duration-300"
+                        style={{ width: `${Math.max(4, levelPct)}%` }}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                    <Sparkles className="h-4 w-4 shrink-0" />
+                    <span>Maximum Level Reached — You&apos;ve unlocked the Amidah Master Crown!</span>
+                  </div>
+                )}
+              </div>
+
+              {/* 5-Level Ladder */}
+              <div className="space-y-2.5">
+                <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-500 dark:text-white/50">
+                  All 5 Levels
+                </h3>
+                {LEVEL_TIERS.map((tier) => {
+                  const unlocked = tier.isUnlocked(levelMetrics);
+                  const isCurrent = tier.level === level;
+                  return (
+                    <div
+                      key={tier.level}
+                      className={`rounded-xl border p-3.5 transition-colors ${
+                        isCurrent
+                          ? 'border-brass-500 bg-brass-500/10 dark:bg-brass-500/15'
+                          : unlocked
+                            ? 'border-emerald-500/35 bg-emerald-50/50 dark:bg-emerald-500/[0.06]'
+                            : 'border-parchment-200 dark:border-white/10 bg-parchment-50/50 dark:bg-white/[0.02] opacity-80'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <div
+                            className={`mt-0.5 h-6 w-6 rounded-full flex items-center justify-center shrink-0 text-xs font-bold ${
+                              unlocked
+                                ? 'bg-emerald-500 text-white'
+                                : 'bg-parchment-200 dark:bg-white/10 text-ink-500 dark:text-white/50'
+                            }`}
+                          >
+                            {unlocked ? <Check className="h-3.5 w-3.5" /> : <Lock className="h-3 w-3" />}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-sm font-bold text-ink-900 dark:text-[#F6F2EA]">
+                                Lv.{tier.level} · {tier.title}
+                              </span>
+                              {isCurrent && (
+                                <span className="rounded-full bg-ink-900 dark:bg-brass-500 text-parchment-50 dark:text-[#1C1A17] px-2 py-0.5 text-[10px] font-bold">
+                                  Current
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-ink-600 dark:text-white/70 mt-0.5">
+                              {tier.requirement}
+                            </p>
+                            <p className="text-[11px] text-brass-600 dark:text-[#E2B869] mt-1 flex items-center gap-1">
+                              <Sparkles className="h-3 w-3 shrink-0" />
+                              <span>{tier.lightUpgrade}</span>
+                            </p>
+                          </div>
+                        </div>
+
+                        <span className="shrink-0 text-[11px] font-semibold text-ink-500 dark:text-white/55">
+                          {tier.progressText(levelMetrics)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* How XP Works */}
+              <div className="rounded-xl border border-parchment-200 dark:border-white/10 bg-parchment-50/70 dark:bg-white/[0.03] p-3.5 space-y-1.5">
+                <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-500 dark:text-white/50">
+                  How XP Is Earned
+                </h3>
+                <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-ink-700 dark:text-white/75">
+                  <span>Word studied</span>
+                  <span className="font-semibold text-right text-brass-600 dark:text-[#E2B869]">+10 XP</span>
+                  <span>Word mastered (7d+)</span>
+                  <span className="font-semibold text-right text-brass-600 dark:text-[#E2B869]">+25 XP</span>
+                  <span>Station practiced</span>
+                  <span className="font-semibold text-right text-brass-600 dark:text-[#E2B869]">+50 XP</span>
+                  <span>Station mastered</span>
+                  <span className="font-semibold text-right text-brass-600 dark:text-[#E2B869]">+50 XP</span>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </main>
