@@ -10,7 +10,8 @@ import type {
   TextScale,
 } from '../types/prayer';
 import { SPECIAL_DAY_OPTIONS } from './conditions';
-import { buildFlashcardDeck } from './flashcards';
+import { getAvailableInsertionOptions, INSERTION_FILTER_PREFIX } from './flashcards';
+import { normalizeFlashcardHebrew } from './hebrew';
 import { getMergedStudyDays, toLocalDateKey } from './studyStreak';
 
 export const BACKUP_FORMAT = 'easy-siddur-backup' as const;
@@ -32,10 +33,12 @@ const VALID_SPECIAL_DAYS: readonly SpecialDay[] = SPECIAL_DAY_OPTIONS.map((o) =>
 
 export interface GameStatsStorage {
   studyDays: string[];
+  studiedStations?: string[];
 }
 
 export const DEFAULT_GAME_STATS: GameStatsStorage = {
   studyDays: [],
+  studiedStations: [],
 };
 
 export const DEFAULT_SETTINGS: ReaderSettings = {
@@ -198,6 +201,18 @@ export function normalizeStudyDays(days: string[]): string[] {
   return Array.from(new Set(days.filter((d) => isDateKey(d)))).sort();
 }
 
+export function normalizeStudiedStations(stations: unknown): string[] {
+  if (!Array.isArray(stations)) return [];
+  return Array.from(
+    new Set(
+      stations
+        .filter((s): s is string => typeof s === 'string')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ),
+  );
+}
+
 export function createBackupPayload(current: CurrentUserData): EasySiddurBackup {
   return {
     format: BACKUP_FORMAT,
@@ -211,6 +226,7 @@ export function createBackupPayload(current: CurrentUserData): EasySiddurBackup 
           normalizeStudyDays(current.gameStats.studyDays),
           current.flashcardProgress,
         ),
+        studiedStations: normalizeStudiedStations(current.gameStats.studiedStations),
       },
     },
   };
@@ -315,6 +331,7 @@ export function parseBackupJson(rawText: string): ParseBackupResult {
   }
 
   let studyDays: string[] = [];
+  let studiedStations: string[] = [];
   if (hasGameStats) {
     if (!isPlainObject(container.gameStats) || !Array.isArray(container.gameStats.studyDays)) {
       return { ok: false, error: 'Backup gameStats.studyDays section is invalid.' };
@@ -322,13 +339,14 @@ export function parseBackupJson(rawText: string): ParseBackupResult {
     studyDays = normalizeStudyDays(
       container.gameStats.studyDays.filter((item): item is string => typeof item === 'string'),
     );
+    studiedStations = normalizeStudiedStations(container.gameStats.studiedStations);
   }
 
-  const migratedProgress = hasFlashcardProgress
-    ? migrateLegacyFlashcardProgress(flashcardProgress).migrated
+  const normalizedProgress = hasFlashcardProgress
+    ? normalizeFlashcardProgress(flashcardProgress).normalized
     : flashcardProgress;
 
-  const cardValues = Object.values(migratedProgress);
+  const cardValues = Object.values(normalizedProgress);
   const masteredCount = cardValues.filter((c) => c.interval >= 7).length;
 
   return {
@@ -338,9 +356,9 @@ export function parseBackupJson(rawText: string): ParseBackupResult {
       version,
       settings,
       hasSettings,
-      flashcardProgress: migratedProgress,
+      flashcardProgress: normalizedProgress,
       hasFlashcardProgress,
-      gameStats: { studyDays },
+      gameStats: { studyDays, studiedStations },
       hasGameStats,
       cardCount: cardValues.length,
       masteredCount,
@@ -350,46 +368,69 @@ export function parseBackupJson(rawText: string): ParseBackupResult {
   };
 }
 
-let cachedLegacyToScopedMap: Map<string, string[]> | null = null;
+let cachedScopePrefixesByPrayer: Map<PrayerId, string[]> | null = null;
 
-function getLegacyToScopedMap(): Map<string, string[]> {
-  if (cachedLegacyToScopedMap) return cachedLegacyToScopedMap;
-  const map = new Map<string, string[]>();
+function getScopePrefixesByPrayer(): Map<PrayerId, string[]> {
+  if (cachedScopePrefixesByPrayer) return cachedScopePrefixesByPrayer;
+  const map = new Map<PrayerId, string[]>();
 
   for (const prayerId of VALID_PRAYERS) {
     const prayer = getPrayer('edot-hamizrach', prayerId);
-    const allCards = buildFlashcardDeck(prayer, 'all');
-    for (const card of allCards) {
-      const legacyId = `${prayer.nusach}:${prayer.id}:${card.he.trim()}`;
-      const list = map.get(legacyId);
-      if (list) {
-        list.push(card.id);
-      } else {
-        map.set(legacyId, [card.id]);
+    const prefixes: string[] = [];
+    for (const sec of prayer.sections) {
+      prefixes.push(`${sec.id}:`);
+    }
+    for (const opt of getAvailableInsertionOptions(prayer)) {
+      if (opt.id !== `${INSERTION_FILTER_PREFIX}all`) {
+        prefixes.push(`${opt.id}:`);
       }
     }
+    prefixes.sort((a, b) => b.length - a.length);
+    map.set(prayerId, prefixes);
   }
 
-  cachedLegacyToScopedMap = map;
+  cachedScopePrefixesByPrayer = map;
   return map;
 }
 
-/**
- * One-time copy-all migration from legacy prayer-wide card IDs (`nusach:prayerId:word`)
- * to station-scoped card IDs (`nusach:prayerId:scopeId:word`) so existing progress is
- * preserved without losing any studied cards or streaks.
- */
-export function migrateLegacyFlashcardProgress(
-  progressMap: FlashcardProgressMap,
-): { migrated: FlashcardProgressMap; changed: boolean } {
-  const entries = Object.entries(progressMap);
-  if (entries.length === 0) {
-    return { migrated: progressMap, changed: false };
+function toCanonicalSharedCardId(rawCardId: string): string {
+  const scopePrefixesByPrayer = getScopePrefixesByPrayer();
+
+  for (const prayerId of VALID_PRAYERS) {
+    const basePrefix = `edot-hamizrach:${prayerId}:`;
+    if (!rawCardId.startsWith(basePrefix)) continue;
+
+    let rest = rawCardId.slice(basePrefix.length);
+    const scopePrefixes = scopePrefixesByPrayer.get(prayerId) ?? [];
+    for (const scopePrefix of scopePrefixes) {
+      if (rest.startsWith(scopePrefix)) {
+        rest = rest.slice(scopePrefix.length);
+        break;
+      }
+    }
+
+    const normalizedWord = normalizeFlashcardHebrew(rest);
+    if (!normalizedWord) return rawCardId;
+    return `${basePrefix}${normalizedWord}`;
   }
 
-  const legacyMap = getLegacyToScopedMap();
+  return rawCardId;
+}
+
+/**
+ * Normalizes flashcard progress keys into canonical shared card IDs
+ * (`nusach:prayerId:word` without trailing punctuation, and merging any
+ * temporary station-scoped IDs back into shared IDs without losing progress).
+ */
+export function normalizeFlashcardProgress(
+  progressMap: FlashcardProgressMap,
+): { normalized: FlashcardProgressMap; changed: boolean } {
+  const entries = Object.entries(progressMap);
+  if (entries.length === 0) {
+    return { normalized: progressMap, changed: false };
+  }
+
   const next: FlashcardProgressMap = {};
-  const legacyEntries: { scopedIds: string[]; entry: FlashcardProgress }[] = [];
   let changed = false;
 
   for (const [key, entry] of entries) {
@@ -398,32 +439,26 @@ export function migrateLegacyFlashcardProgress(
       continue;
     }
 
-    const scopedIds =
-      legacyMap.get(key) ?? (entry.cardId ? legacyMap.get(entry.cardId) : undefined);
-
-    if (scopedIds) {
+    const sourceId =
+      typeof entry.cardId === 'string' && entry.cardId.trim() ? entry.cardId : key;
+    const canonicalId = toCanonicalSharedCardId(sourceId);
+    if (canonicalId !== key || canonicalId !== entry.cardId) {
       changed = true;
-      legacyEntries.push({ scopedIds, entry });
+    }
+
+    const candidate: FlashcardProgress =
+      entry.cardId === canonicalId ? entry : { ...entry, cardId: canonicalId };
+    const existing = next[canonicalId];
+    if (!existing || isIncomingCardPreferred(existing, candidate)) {
+      next[canonicalId] = candidate;
     } else {
-      next[key] = entry;
+      changed = true;
     }
   }
 
-  if (!changed) {
-    return { migrated: progressMap, changed: false };
-  }
-
-  for (const { scopedIds, entry } of legacyEntries) {
-    for (const scopedId of scopedIds) {
-      const candidate: FlashcardProgress = { ...entry, cardId: scopedId };
-      const existing = next[scopedId];
-      if (!existing || isIncomingCardPreferred(existing, candidate)) {
-        next[scopedId] = candidate;
-      }
-    }
-  }
-
-  return { migrated: next, changed: true };
+  return changed
+    ? { normalized: next, changed: true }
+    : { normalized: progressMap, changed: false };
 }
 
 function isIncomingCardPreferred(
@@ -497,8 +532,14 @@ export function applyBackupImport(
         ? { ...incoming.flashcardProgress }
         : { ...current.flashcardProgress },
       gameStats: incoming.hasGameStats
-        ? { studyDays: [...incoming.gameStats.studyDays] }
-        : { studyDays: [...current.gameStats.studyDays] },
+        ? {
+            studyDays: [...incoming.gameStats.studyDays],
+            studiedStations: [...(incoming.gameStats.studiedStations ?? [])],
+          }
+        : {
+            studyDays: [...current.gameStats.studyDays],
+            studiedStations: [...(current.gameStats.studiedStations ?? [])],
+          },
     };
   }
 
@@ -514,6 +555,10 @@ export function applyBackupImport(
     [...current.gameStats.studyDays, ...incoming.gameStats.studyDays],
     mergedProgress,
   );
+  const mergedStudiedStations = normalizeStudiedStations([
+    ...(current.gameStats.studiedStations ?? []),
+    ...(incoming.gameStats.studiedStations ?? []),
+  ]);
 
   return {
     settings:
@@ -523,6 +568,7 @@ export function applyBackupImport(
     flashcardProgress: mergedProgress,
     gameStats: {
       studyDays: mergedStudyDays,
+      studiedStations: mergedStudiedStations,
     },
   };
 }

@@ -12,16 +12,21 @@ import ShemaKavana from './components/ShemaKavana';
 import { TopBar, type AmidahViewMode, type AppView } from './components/TopBar';
 import { getPrayer } from './data/prayers';
 import { useLocalStorage } from './hooks/useLocalStorage';
-import type { FlashcardProgressMap } from './types/flashcard';
+import type { Flashcard, FlashcardProgressMap } from './types/flashcard';
 import type { PrayerId, ReaderSettings, SpecialDay } from './types/prayer';
 import {
   DEFAULT_GAME_STATS,
   DEFAULT_SETTINGS,
-  migrateLegacyFlashcardProgress,
+  normalizeFlashcardProgress,
   VALID_PRAYERS,
   type GameStatsStorage,
 } from './utils/backupData';
-import { getDefaultStudyFilter, getStudyFilterLabel } from './utils/flashcards';
+import {
+  getDefaultStudyFilter,
+  getStudyFilterLabel,
+  getWeekdaySections,
+  INSERTION_FILTER_PREFIX,
+} from './utils/flashcards';
 import { getStreakSummary, toLocalDateKey } from './utils/studyStreak';
 
 const PRODUCTION_ORIGIN = 'https://www.easysiddur.com';
@@ -117,7 +122,7 @@ export default function App() {
   const [flashcardProgress, setFlashcardProgress] = useLocalStorage<FlashcardProgressMap>(
     'siddur-learner-flashcards-v1',
     {},
-    (stored) => migrateLegacyFlashcardProgress(stored).migrated,
+    (stored) => normalizeFlashcardProgress(stored).normalized,
   );
   const [gameStats, setGameStats] = useLocalStorage<GameStatsStorage>(
     'siddur-learner-game-stats-v1',
@@ -330,13 +335,33 @@ export default function App() {
     });
   };
 
-  const recordStudyDay = () => {
+  const recordStudyActivity = (
+    card: Flashcard,
+    scopeId: string,
+    isExtraPractice: boolean,
+  ) => {
     const today = toLocalDateKey();
+    const isSpecificStation =
+      scopeId !== 'all' &&
+      scopeId !== 'weekday' &&
+      scopeId !== `${INSERTION_FILTER_PREFIX}all`;
+    const stationToRecord =
+      !isExtraPractice && activePrayer.id === 'amidah'
+        ? isSpecificStation
+          ? scopeId
+          : card.stationId
+        : undefined;
+
     setGameStats((prev) => {
-      if (prev.studyDays.includes(today)) return prev;
+      const hasDay = prev.studyDays.includes(today);
+      const prevStations = prev.studiedStations ?? [];
+      const hasStation = !stationToRecord || prevStations.includes(stationToRecord);
+      if (hasDay && hasStation) return prev;
+
       return {
         ...prev,
-        studyDays: [...prev.studyDays, today],
+        studyDays: hasDay ? prev.studyDays : [...prev.studyDays, today],
+        studiedStations: hasStation ? prevStations : [...prevStations, stationToRecord],
       };
     });
   };
@@ -456,6 +481,7 @@ export default function App() {
           prayer={amidahPrayer}
           settings={settings}
           progressMap={flashcardProgress}
+          studiedStations={gameStats.studiedStations ?? []}
           streakSummary={streakSummary}
           viewMode={amidahViewMode}
           onChangeViewMode={setAmidahViewMode}
@@ -485,7 +511,7 @@ export default function App() {
           onImportData={(next) => {
             setSettings(next.settings);
             setFlashcardProgress(
-              migrateLegacyFlashcardProgress(next.flashcardProgress).migrated,
+              normalizeFlashcardProgress(next.flashcardProgress).normalized,
             );
             setGameStats(next.gameStats);
           }}
@@ -504,7 +530,7 @@ export default function App() {
               nextId === getDefaultStudyFilter(activePrayer) ? undefined : nextId,
             )
           }
-          onCardRated={recordStudyDay}
+          onCardRated={recordStudyActivity}
           onOpenAmidahGame={() => setActiveView('game-amidah')}
           onShareMilestone={setShareMilestone}
           onUpdateProgress={(cardId, next) =>
@@ -517,13 +543,39 @@ export default function App() {
               return { ...prev, [cardId]: next };
             })
           }
-          onResetDeck={(cardIds) =>
+          onResetDeck={(cardIds, scopeId) => {
             setFlashcardProgress((prev) => {
               const next = { ...prev };
               for (const id of cardIds) delete next[id];
               return next;
-            })
-          }
+            });
+
+            if (activePrayer.id === 'amidah') {
+              setGameStats((prev) => {
+                const prevStations = prev.studiedStations ?? [];
+                if (prevStations.length === 0) return prev;
+
+                let nextStations: string[];
+                if (scopeId === 'all') {
+                  nextStations = [];
+                } else if (scopeId === 'weekday') {
+                  const weekdayIds = new Set(
+                    getWeekdaySections(activePrayer).map((sec) => sec.id),
+                  );
+                  nextStations = prevStations.filter((id) => !weekdayIds.has(id));
+                } else if (scopeId === `${INSERTION_FILTER_PREFIX}all`) {
+                  nextStations = prevStations.filter(
+                    (id) => !id.startsWith(INSERTION_FILTER_PREFIX),
+                  );
+                } else {
+                  nextStations = prevStations.filter((id) => id !== scopeId);
+                }
+
+                if (nextStations.length === prevStations.length) return prev;
+                return { ...prev, studiedStations: nextStations };
+              });
+            }
+          }}
           onBackToReader={() => setActiveView('pray')}
         />
       )}

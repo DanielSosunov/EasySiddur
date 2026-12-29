@@ -25,7 +25,6 @@ import {
   getAvailableInsertionOptions,
   getInsertionInfo,
   getSectionStudyStats,
-  getUniqueWordStats,
   getWeekdaySections,
   INSERTION_FILTER_PREFIX,
   type SectionStudyStats,
@@ -38,6 +37,7 @@ interface AmidahGameProps {
   prayer: Prayer;
   settings: ReaderSettings;
   progressMap: FlashcardProgressMap;
+  studiedStations?: string[];
   streakSummary: StreakSummary;
   viewMode?: ViewMode;
   onChangeViewMode?: (mode: ViewMode) => void;
@@ -541,6 +541,20 @@ function getStudyCtaLabel(stats: SectionStudyStats): string {
   return 'Study';
 }
 
+function applyStationStudiedState(
+  stats: SectionStudyStats,
+  isStudied: boolean,
+): SectionStudyStats {
+  if (isStudied || stats.status === 'practiced' || stats.status === 'mastered') {
+    return stats;
+  }
+  return {
+    ...stats,
+    dueCount: 0,
+    status: 'not-started',
+  };
+}
+
 function GateTorch({
   x,
   y,
@@ -926,6 +940,7 @@ export function AmidahGame({
   prayer,
   settings,
   progressMap,
+  studiedStations = [],
   streakSummary,
   viewMode: controlledViewMode,
   onChangeViewMode,
@@ -989,10 +1004,19 @@ export function AmidahGame({
     return map;
   }, []);
 
+  const studiedStationSet = useMemo(
+    () => new Set(studiedStations),
+    [studiedStations],
+  );
+
   const weekdayPieces = useMemo<AmidahPiece[]>(() => {
     return weekdaySections.map((section) => {
       const deck = buildFlashcardDeck(prayer, section.id);
-      const stats = getSectionStudyStats(deck, progressMap);
+      const rawStats = getSectionStudyStats(deck, progressMap);
+      const stats = applyStationStudiedState(
+        rawStats,
+        studiedStationSet.has(section.id),
+      );
       return {
         id: section.id,
         studyId: section.id,
@@ -1005,7 +1029,7 @@ export function AmidahGame({
         stats,
       };
     });
-  }, [prayer, weekdaySections, progressMap, groupTitleBySectionId]);
+  }, [prayer, weekdaySections, progressMap, groupTitleBySectionId, studiedStationSet]);
 
   const insertionPieces = useMemo<AmidahPiece[]>(() => {
     return getAvailableInsertionOptions(prayer)
@@ -1014,7 +1038,11 @@ export function AmidahGame({
         const day = opt.id.slice(INSERTION_FILTER_PREFIX.length) as Exclude<SpecialDay, 'none'>;
         const info = getInsertionInfo(prayer, day);
         const deck = buildFlashcardDeck(prayer, opt.id);
-        const stats = getSectionStudyStats(deck, progressMap);
+        const rawStats = getSectionStudyStats(deck, progressMap);
+        const stats = applyStationStudiedState(
+          rawStats,
+          studiedStationSet.has(opt.id),
+        );
         return {
           id: opt.id,
           studyId: opt.id,
@@ -1029,7 +1057,7 @@ export function AmidahGame({
           stats,
         };
       });
-  }, [prayer, progressMap]);
+  }, [prayer, progressMap, studiedStationSet]);
 
   const allPieces = useMemo(
     () => [...weekdayPieces, ...insertionPieces],
@@ -1062,10 +1090,10 @@ export function AmidahGame({
     return ordered;
   }, [weekdayPieces, insertionPieces]);
 
-  const overallWordStats = useMemo(
-    () => getUniqueWordStats(prayer, progressMap),
-    [prayer, progressMap],
-  );
+  const overallWordStats = useMemo(() => {
+    const fullDeck = buildFlashcardDeck(prayer, 'all');
+    return getSectionStudyStats(fullDeck, progressMap);
+  }, [prayer, progressMap]);
 
   const pieceCounts = useMemo(() => {
     let mastered = 0;
@@ -2576,7 +2604,10 @@ export function AmidahGame({
                       )}
 
                       {/* Progress Ring Arc */}
-                      {!piece.isInsertion && studiedRatio > 0 && stats.status !== 'mastered' && (
+                      {!piece.isInsertion &&
+                        studiedRatio > 0 &&
+                        stats.status !== 'mastered' &&
+                        stats.status !== 'not-started' && (
                         <circle
                           cx={pos.x}
                           cy={pos.y}

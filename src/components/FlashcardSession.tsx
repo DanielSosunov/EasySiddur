@@ -45,11 +45,11 @@ interface FlashcardSessionProps {
   initialSectionId?: string;
   streakDays?: number;
   onChangeSection?: (sectionId: string) => void;
-  onCardRated?: () => void;
+  onCardRated?: (card: Flashcard, scopeId: string, isExtraPractice: boolean) => void;
   onOpenAmidahGame?: () => void;
   onShareMilestone?: (milestone: ShareMilestone) => void;
   onUpdateProgress: (cardId: string, next: FlashcardProgress | undefined) => void;
-  onResetDeck: (cardIds: string[]) => void;
+  onResetDeck: (cardIds: string[], scopeId: string) => void;
   onBackToReader: () => void;
 }
 
@@ -188,12 +188,6 @@ export function FlashcardSession({
     [fullDeck, progressMap],
   );
 
-  const uniqueWordCount = useMemo(
-    () => new Set(fullDeck.map((card) => card.he.trim())).size,
-    [fullDeck],
-  );
-  const isMultiStationDeck = uniqueWordCount < stats.total;
-
   const sectionStats = useMemo(
     () => getSectionStudyStats(fullDeck, progressMap),
     [fullDeck, progressMap],
@@ -247,7 +241,7 @@ export function FlashcardSession({
 
       const nextProgress = scheduleCard(currentCard.id, currentProgress, rating);
       onUpdateProgress(currentCard.id, nextProgress);
-      onCardRated?.();
+      onCardRated?.(currentCard, selectedSectionId, false);
 
       setQueue((prev) => {
         const [, ...rest] = prev;
@@ -264,7 +258,15 @@ export function FlashcardSession({
       setReviewedCount((c) => c + 1);
       setIsFlipped(false);
     },
-    [currentCard, currentProgress, onCardRated, onUpdateProgress, queue, reviewedCount],
+    [
+      currentCard,
+      currentProgress,
+      onCardRated,
+      onUpdateProgress,
+      queue,
+      reviewedCount,
+      selectedSectionId,
+    ],
   );
 
   const handlePracticeRate = useCallback(
@@ -279,7 +281,7 @@ export function FlashcardSession({
         },
       ]);
 
-      onCardRated?.();
+      onCardRated?.(currentPracticeCard, selectedSectionId, true);
 
       setPracticeQueue((prev) => {
         const [, ...rest] = prev;
@@ -366,7 +368,7 @@ export function FlashcardSession({
 
   const handleResetCurrentDeck = () => {
     const ids = fullDeck.map((c) => c.id);
-    onResetDeck(ids);
+    onResetDeck(ids, selectedSectionId);
     setQueue([...fullDeck]);
     setIsFlipped(false);
     setReviewedCount(0);
@@ -531,8 +533,8 @@ export function FlashcardSession({
               </>
             ) : (
               <>
-                {stats.total} {isMultiStationDeck ? 'cards' : 'unique words'} · {stats.newCount} new ·{' '}
-                {stats.dueCount} due · {stats.masteredCount} mastered
+                {stats.total} unique words · {stats.newCount} new · {stats.dueCount} due ·{' '}
+                {stats.masteredCount} mastered
               </>
             )}
           </p>
@@ -797,11 +799,7 @@ export function FlashcardSession({
           >
             {/* Top-left section badge */}
             <span className="absolute top-4 left-4 rounded-full bg-parchment-100 dark:bg-white/10 px-2.5 py-0.5 text-[11px] font-medium text-ink-600 dark:text-white/70">
-              {activeCard.scopeLabel &&
-              (selectedSectionId === 'all' ||
-                selectedSectionId === `${INSERTION_FILTER_PREFIX}all`)
-                ? `${activeCard.scopeLabel} · ${activeCard.sectionTitleEn}`
-                : activeCard.sectionTitleEn}
+              {activeCard.sectionTitleEn}
             </span>
 
             {/* Top-right hint toggle */}
@@ -1110,8 +1108,7 @@ export function FlashcardSession({
                   Word Progress — {prayer.titleEn}
                 </h2>
                 <p className="text-xs text-ink-500 dark:text-white/55 mt-0.5">
-                  {masteryPct}% mastered ({stats.masteredCount}/{stats.total}{' '}
-                  {isMultiStationDeck ? 'cards' : 'words'})
+                  {masteryPct}% mastered ({stats.masteredCount}/{stats.total} words)
                 </p>
               </div>
               <button
@@ -1205,13 +1202,6 @@ export function FlashcardSession({
                         <p className="text-xs text-ink-600 dark:text-white/70 truncate">
                           {card.en}
                         </p>
-                        {isMultiStationDeck && (
-                          <p className="text-[10px] text-ink-400 dark:text-white/45 truncate mt-0.5">
-                            {card.scopeLabel
-                              ? `${card.scopeLabel} · ${card.sectionTitleEn}`
-                              : card.sectionTitleEn}
-                          </p>
-                        )}
                       </div>
 
                       <div className="shrink-0 text-right">

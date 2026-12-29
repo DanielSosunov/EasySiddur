@@ -3,15 +3,15 @@ import type { NusachId } from './prayer';
 export type ReviewRating = 'again' | 'hard' | 'good' | 'easy';
 
 export interface Flashcard {
-  /** Unique ID: `${nusach}:${prayerId}:${scopeId}:${he}` */
+  /** Unique ID: `${nusach}:${prayerId}:${he}` */
   id: string;
   he: string;
   tr: string;
   en: string;
   sectionTitleEn: string;
   sectionId: string;
-  /** Optional station/insertion label for multi-section decks */
-  scopeLabel?: string;
+  /** Unambiguous station/insertion ID this card originates from, if applicable */
+  stationId?: string;
 }
 
 export interface FlashcardProgress {
