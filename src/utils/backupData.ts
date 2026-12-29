@@ -1,3 +1,4 @@
+import { getPrayer } from '../data/prayers';
 import type { FlashcardProgress, FlashcardProgressMap } from '../types/flashcard';
 import type {
   DisplayMode,
@@ -9,6 +10,7 @@ import type {
   TextScale,
 } from '../types/prayer';
 import { SPECIAL_DAY_OPTIONS } from './conditions';
+import { buildFlashcardDeck } from './flashcards';
 import { getMergedStudyDays, toLocalDateKey } from './studyStreak';
 
 export const BACKUP_FORMAT = 'easy-siddur-backup' as const;
@@ -322,7 +324,11 @@ export function parseBackupJson(rawText: string): ParseBackupResult {
     );
   }
 
-  const cardValues = Object.values(flashcardProgress);
+  const migratedProgress = hasFlashcardProgress
+    ? migrateLegacyFlashcardProgress(flashcardProgress).migrated
+    : flashcardProgress;
+
+  const cardValues = Object.values(migratedProgress);
   const masteredCount = cardValues.filter((c) => c.interval >= 7).length;
 
   return {
@@ -332,7 +338,7 @@ export function parseBackupJson(rawText: string): ParseBackupResult {
       version,
       settings,
       hasSettings,
-      flashcardProgress,
+      flashcardProgress: migratedProgress,
       hasFlashcardProgress,
       gameStats: { studyDays },
       hasGameStats,
@@ -342,6 +348,82 @@ export function parseBackupJson(rawText: string): ParseBackupResult {
       skippedEntries,
     },
   };
+}
+
+let cachedLegacyToScopedMap: Map<string, string[]> | null = null;
+
+function getLegacyToScopedMap(): Map<string, string[]> {
+  if (cachedLegacyToScopedMap) return cachedLegacyToScopedMap;
+  const map = new Map<string, string[]>();
+
+  for (const prayerId of VALID_PRAYERS) {
+    const prayer = getPrayer('edot-hamizrach', prayerId);
+    const allCards = buildFlashcardDeck(prayer, 'all');
+    for (const card of allCards) {
+      const legacyId = `${prayer.nusach}:${prayer.id}:${card.he.trim()}`;
+      const list = map.get(legacyId);
+      if (list) {
+        list.push(card.id);
+      } else {
+        map.set(legacyId, [card.id]);
+      }
+    }
+  }
+
+  cachedLegacyToScopedMap = map;
+  return map;
+}
+
+/**
+ * One-time copy-all migration from legacy prayer-wide card IDs (`nusach:prayerId:word`)
+ * to station-scoped card IDs (`nusach:prayerId:scopeId:word`) so existing progress is
+ * preserved without losing any studied cards or streaks.
+ */
+export function migrateLegacyFlashcardProgress(
+  progressMap: FlashcardProgressMap,
+): { migrated: FlashcardProgressMap; changed: boolean } {
+  const entries = Object.entries(progressMap);
+  if (entries.length === 0) {
+    return { migrated: progressMap, changed: false };
+  }
+
+  const legacyMap = getLegacyToScopedMap();
+  const next: FlashcardProgressMap = {};
+  const legacyEntries: { scopedIds: string[]; entry: FlashcardProgress }[] = [];
+  let changed = false;
+
+  for (const [key, entry] of entries) {
+    if (!entry || typeof entry !== 'object') {
+      changed = true;
+      continue;
+    }
+
+    const scopedIds =
+      legacyMap.get(key) ?? (entry.cardId ? legacyMap.get(entry.cardId) : undefined);
+
+    if (scopedIds) {
+      changed = true;
+      legacyEntries.push({ scopedIds, entry });
+    } else {
+      next[key] = entry;
+    }
+  }
+
+  if (!changed) {
+    return { migrated: progressMap, changed: false };
+  }
+
+  for (const { scopedIds, entry } of legacyEntries) {
+    for (const scopedId of scopedIds) {
+      const candidate: FlashcardProgress = { ...entry, cardId: scopedId };
+      const existing = next[scopedId];
+      if (!existing || isIncomingCardPreferred(existing, candidate)) {
+        next[scopedId] = candidate;
+      }
+    }
+  }
+
+  return { migrated: next, changed: true };
 }
 
 function isIncomingCardPreferred(

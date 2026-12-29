@@ -188,6 +188,12 @@ export function FlashcardSession({
     [fullDeck, progressMap],
   );
 
+  const uniqueWordCount = useMemo(
+    () => new Set(fullDeck.map((card) => card.he.trim())).size,
+    [fullDeck],
+  );
+  const isMultiStationDeck = uniqueWordCount < stats.total;
+
   const sectionStats = useMemo(
     () => getSectionStudyStats(fullDeck, progressMap),
     [fullDeck, progressMap],
@@ -525,8 +531,8 @@ export function FlashcardSession({
               </>
             ) : (
               <>
-                {stats.total} unique words · {stats.newCount} new · {stats.dueCount} due ·{' '}
-                {stats.masteredCount} mastered
+                {stats.total} {isMultiStationDeck ? 'cards' : 'unique words'} · {stats.newCount} new ·{' '}
+                {stats.dueCount} due · {stats.masteredCount} mastered
               </>
             )}
           </p>
@@ -791,7 +797,11 @@ export function FlashcardSession({
           >
             {/* Top-left section badge */}
             <span className="absolute top-4 left-4 rounded-full bg-parchment-100 dark:bg-white/10 px-2.5 py-0.5 text-[11px] font-medium text-ink-600 dark:text-white/70">
-              {activeCard.sectionTitleEn}
+              {activeCard.scopeLabel &&
+              (selectedSectionId === 'all' ||
+                selectedSectionId === `${INSERTION_FILTER_PREFIX}all`)
+                ? `${activeCard.scopeLabel} · ${activeCard.sectionTitleEn}`
+                : activeCard.sectionTitleEn}
             </span>
 
             {/* Top-right hint toggle */}
@@ -1100,7 +1110,8 @@ export function FlashcardSession({
                   Word Progress — {prayer.titleEn}
                 </h2>
                 <p className="text-xs text-ink-500 dark:text-white/55 mt-0.5">
-                  {masteryPct}% mastered ({stats.masteredCount}/{stats.total} words)
+                  {masteryPct}% mastered ({stats.masteredCount}/{stats.total}{' '}
+                  {isMultiStationDeck ? 'cards' : 'words'})
                 </p>
               </div>
               <button
@@ -1194,6 +1205,13 @@ export function FlashcardSession({
                         <p className="text-xs text-ink-600 dark:text-white/70 truncate">
                           {card.en}
                         </p>
+                        {isMultiStationDeck && (
+                          <p className="text-[10px] text-ink-400 dark:text-white/45 truncate mt-0.5">
+                            {card.scopeLabel
+                              ? `${card.scopeLabel} · ${card.sectionTitleEn}`
+                              : card.sectionTitleEn}
+                          </p>
+                        )}
                       </div>
 
                       <div className="shrink-0 text-right">

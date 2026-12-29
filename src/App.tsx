@@ -17,6 +17,7 @@ import type { PrayerId, ReaderSettings, SpecialDay } from './types/prayer';
 import {
   DEFAULT_GAME_STATS,
   DEFAULT_SETTINGS,
+  migrateLegacyFlashcardProgress,
   VALID_PRAYERS,
   type GameStatsStorage,
 } from './utils/backupData';
@@ -116,6 +117,7 @@ export default function App() {
   const [flashcardProgress, setFlashcardProgress] = useLocalStorage<FlashcardProgressMap>(
     'siddur-learner-flashcards-v1',
     {},
+    (stored) => migrateLegacyFlashcardProgress(stored).migrated,
   );
   const [gameStats, setGameStats] = useLocalStorage<GameStatsStorage>(
     'siddur-learner-game-stats-v1',
@@ -482,7 +484,9 @@ export default function App() {
           streakSummary={streakSummary}
           onImportData={(next) => {
             setSettings(next.settings);
-            setFlashcardProgress(next.flashcardProgress);
+            setFlashcardProgress(
+              migrateLegacyFlashcardProgress(next.flashcardProgress).migrated,
+            );
             setGameStats(next.gameStats);
           }}
           onBackToReader={() => setActiveView('pray')}

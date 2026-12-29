@@ -303,9 +303,11 @@ export function TopBar({
             >
               <div className="flex items-center justify-between px-4 py-3.5 border-b border-parchment-200 dark:border-white/10">
                 <div className="flex items-center gap-2.5">
-                  <div className="h-8 w-8 rounded-lg bg-ink-900 dark:bg-brass-500 text-parchment-50 flex items-center justify-center">
-                    <BookOpen className="h-4 w-4" strokeWidth={1.9} />
-                  </div>
+                  <img
+                    src="/logo.svg"
+                    alt="EasySiddur"
+                    className="h-9 w-9 shrink-0 dark:rounded-[22%] dark:border dark:border-white/15"
+                  />
                   <span className="text-sm font-semibold text-ink-900 dark:text-[#F1ECE2]">
                     Easy Siddur
                   </span>

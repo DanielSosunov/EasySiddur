@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="EasySiddur Celestial Gateway logo">
+  <defs>
+    <radialGradient id="es-shaar-bg" cx="50%" cy="44%" r="65%">
+      <stop offset="0%" stop-color="#18223A" />
+      <stop offset="100%" stop-color="#070A12" />
+    </radialGradient>
+
+    <radialGradient id="es-shaar-portal-glow" cx="50%" cy="62%" r="60%">
+      <stop offset="0%" stop-color="#FDE68A" stop-opacity="0.34" />
+      <stop offset="45%" stop-color="#D4AF37" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#0D1426" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="es-shaar-gold" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FBE8A6" />
+      <stop offset="50%" stop-color="#D4AF37" />
+      <stop offset="100%" stop-color="#8A6D22" />
+    </linearGradient>
+
+    <linearGradient id="es-shaar-flame-outer" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FBE8A6" />
+      <stop offset="55%" stop-color="#E0AE43" />
+      <stop offset="100%" stop-color="#B07E20" />
+    </linearGradient>
+
+    <linearGradient id="es-shaar-flame-inner" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFBEB" />
+      <stop offset="100%" stop-color="#F7D37A" />
+    </linearGradient>
+
+    <clipPath id="es-shaar-arch-clip">
+      <path d="M159 351 L159 224 A97 97 0 0 1 353 224 L353 351 Z" />
+    </clipPath>
+  </defs>
+
+  <rect width="512" height="512" rx="112" fill="url(#es-shaar-bg)" />
+  <rect x="20" y="20" width="472" height="472" rx="96" fill="none" stroke="url(#es-shaar-gold)" stroke-width="1.5" opacity="0.22" />
+
+  <g clip-path="url(#es-shaar-arch-clip)">
+    <rect x="158" y="124" width="196" height="228" fill="#0B1120" />
+    <rect x="158" y="124" width="196" height="228" fill="url(#es-shaar-portal-glow)" />
+    <circle cx="256" cy="262" r="70" fill="none" stroke="url(#es-shaar-gold)" stroke-width="1.2" opacity="0.24" />
+  </g>
+
+  <path d="M132 352 L132 224 A124 124 0 0 1 380 224 L380 352" fill="none" stroke="url(#es-shaar-gold)" stroke-width="7" stroke-linecap="round" />
+  <path d="M144 224 A112 112 0 0 1 368 224" fill="none" stroke="url(#es-shaar-gold)" stroke-width="1.5" stroke-dasharray="3 7" opacity="0.5" />
+  <path d="M156 352 L156 224 A100 100 0 0 1 356 224 L356 352" fill="none" stroke="url(#es-shaar-gold)" stroke-width="3.5" opacity="0.85" />
+
+  <g stroke="url(#es-shaar-gold)" stroke-linecap="round">
+    <line x1="122" y1="224" x2="166" y2="224" stroke-width="5" />
+    <line x1="127" y1="234" x2="161" y2="234" stroke-width="2" opacity="0.75" />
+    <line x1="124" y1="343" x2="164" y2="343" stroke-width="3" opacity="0.75" />
+    <line x1="140" y1="241" x2="140" y2="336" stroke-width="1.5" opacity="0.5" />
+    <line x1="148" y1="241" x2="148" y2="336" stroke-width="1.5" opacity="0.5" />
+
+    <line x1="346" y1="224" x2="390" y2="224" stroke-width="5" />
+    <line x1="351" y1="234" x2="385" y2="234" stroke-width="2" opacity="0.75" />
+    <line x1="348" y1="343" x2="388" y2="343" stroke-width="3" opacity="0.75" />
+    <line x1="364" y1="241" x2="364" y2="336" stroke-width="1.5" opacity="0.5" />
+    <line x1="372" y1="241" x2="372" y2="336" stroke-width="1.5" opacity="0.5" />
+  </g>
+
+  <polygon points="256,88 265,100 256,112 247,100" fill="#0A0F1D" stroke="url(#es-shaar-gold)" stroke-width="2.5" stroke-linejoin="round" />
+  <circle cx="256" cy="100" r="3.5" fill="#FFFBEB" />
+
+  <g id="es-shaar-emblem">
+    <circle cx="256" cy="150" r="2.5" fill="#FFFBEB" opacity="0.85" />
+    <path d="M256 168 C260 198 302 228 302 268 C302 296 282 314 256 314 C230 314 210 296 210 268 C210 228 252 198 256 168 Z" fill="url(#es-shaar-flame-outer)" />
+    <path d="M256 210 C258 232 282 252 282 278 C282 296 271 307 256 307 C241 307 230 296 230 278 C230 252 254 232 256 210 Z" fill="url(#es-shaar-flame-inner)" opacity="0.95" />
+    <path d="M256 254 C258 266 268 276 268 287 C268 296 263 301 256 301 C249 301 244 296 244 287 C244 276 254 266 256 254 Z" fill="#FFFBEB" />
+    <path d="M224 324 Q256 336 288 324" fill="none" stroke="url(#es-shaar-gold)" stroke-width="3" stroke-linecap="round" opacity="0.85" />
+    <line x1="240" y1="338" x2="272" y2="338" stroke="url(#es-shaar-gold)" stroke-width="2" stroke-linecap="round" opacity="0.5" />
+  </g>
+
+  <line x1="108" y1="352" x2="404" y2="352" stroke="url(#es-shaar-gold)" stroke-width="3" stroke-linecap="round" opacity="0.65" />
+  <g fill="none" stroke="url(#es-shaar-gold)" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M120 378 C172 362 218 365 256 388 C294 365 340 362 392 378" stroke-width="3.5" opacity="0.82" />
+    <path d="M108 394 C164 378 214 380 256 406 C298 380 348 378 404 394" stroke-width="5" opacity="0.92" />
+    <path d="M94 410 C156 392 210 394 256 422 C302 394 356 392 418 410" stroke-width="8" />
+    <path d="M244 422 Q256 432 268 422" stroke-width="5" />
+  </g>
+</svg>

@@ -133,39 +133,50 @@ export function getStudyFilterLabel(prayer: Prayer, filterId?: string): string |
   return prayer.sections.find((s) => s.id === filterId)?.titleEn ?? null;
 }
 
-/**
- * Extract and deduplicate all unique words from a prayer.
- * `filterId` can be:
- * - `'all'` or `undefined`: all sections and all segments (including all insertions)
- * - `'weekday'`: regular weekday text (base + summer + winter + regular-only)
- * - `'insertion:all'` or `'insertion:<SpecialDay>'`: only the matching insertion segments
- * - a section ID: segments in that section (filtered to regular weekday if the section is regular)
- */
-export function buildFlashcardDeck(prayer: Prayer, filterId?: string): Flashcard[] {
+function buildSectionDeck(
+  prayer: Prayer,
+  section: PrayerSection,
+  regularWeekdayOnly: boolean,
+): Flashcard[] {
   const seen = new Set<string>();
   const cards: Flashcard[] = [];
-  const isInsertionFilter = Boolean(filterId?.startsWith(INSERTION_FILTER_PREFIX));
-  const insertionDay = isInsertionFilter
-    ? (filterId!.slice(INSERTION_FILTER_PREFIX.length) as SpecialDay | 'all')
-    : null;
-  const isWeekdayOnly = filterId === 'weekday';
-  const targetSectionId =
-    filterId && filterId !== 'all' && filterId !== 'weekday' && !isInsertionFilter
-      ? filterId
-      : undefined;
+
+  for (const segment of section.segments) {
+    if (regularWeekdayOnly && isRegularWeekdayCondition(section.when)) {
+      if (!isRegularWeekdayCondition(segment.when)) continue;
+    }
+
+    for (const word of segment.words) {
+      const key = word.he.trim();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+
+      cards.push({
+        id: `${prayer.nusach}:${prayer.id}:${section.id}:${key}`,
+        he: word.he,
+        tr: word.tr,
+        en: word.en,
+        sectionTitleEn: section.titleEn,
+        sectionId: section.id,
+      });
+    }
+  }
+
+  return cards;
+}
+
+function buildInsertionDeck(
+  prayer: Prayer,
+  day: Exclude<SpecialDay, 'none'>,
+): Flashcard[] {
+  const scopeId = `${INSERTION_FILTER_PREFIX}${day}`;
+  const scopeLabel = SPECIAL_DAY_OPTIONS.find((o) => o.id === day)?.label;
+  const seen = new Set<string>();
+  const cards: Flashcard[] = [];
 
   for (const section of prayer.sections) {
-    if (targetSectionId && section.id !== targetSectionId) continue;
-    if (isWeekdayOnly && !isRegularWeekdayCondition(section.when)) continue;
-
     for (const segment of section.segments) {
-      if (isWeekdayOnly && !isRegularWeekdayCondition(segment.when)) continue;
-      if (targetSectionId && isRegularWeekdayCondition(section.when)) {
-        if (!isRegularWeekdayCondition(segment.when)) continue;
-      }
-      if (insertionDay && !matchesInsertionDay(section.when, segment.when, insertionDay)) {
-        continue;
-      }
+      if (!matchesInsertionDay(section.when, segment.when, day)) continue;
 
       for (const word of segment.words) {
         const key = word.he.trim();
@@ -173,18 +184,77 @@ export function buildFlashcardDeck(prayer: Prayer, filterId?: string): Flashcard
         seen.add(key);
 
         cards.push({
-          id: `${prayer.nusach}:${prayer.id}:${key}`,
+          id: `${prayer.nusach}:${prayer.id}:${scopeId}:${key}`,
           he: word.he,
           tr: word.tr,
           en: word.en,
           sectionTitleEn: section.titleEn,
           sectionId: section.id,
+          scopeLabel,
         });
       }
     }
   }
 
   return cards;
+}
+
+/**
+ * Extract flashcards for a prayer or station, deduplicating only within each section/insertion
+ * so studied/due progress is never shared across stations.
+ * `filterId` can be:
+ * - `'all'` or `undefined`: all weekday sections + all specific insertion decks
+ * - `'weekday'`: all regular weekday sections
+ * - `'insertion:all'`: all specific insertion decks
+ * - `'insertion:<SpecialDay>'`: only the matching insertion deck
+ * - a section ID: segments in that section (filtered to regular weekday if the section is regular)
+ */
+export function buildFlashcardDeck(prayer: Prayer, filterId?: string): Flashcard[] {
+  if (filterId === 'weekday') {
+    const cards: Flashcard[] = [];
+    for (const section of getWeekdaySections(prayer)) {
+      cards.push(...buildSectionDeck(prayer, section, true));
+    }
+    return cards;
+  }
+
+  if (filterId === `${INSERTION_FILTER_PREFIX}all`) {
+    const cards: Flashcard[] = [];
+    for (const opt of getAvailableInsertionOptions(prayer)) {
+      if (opt.id === `${INSERTION_FILTER_PREFIX}all`) continue;
+      const day = opt.id.slice(INSERTION_FILTER_PREFIX.length) as Exclude<SpecialDay, 'none'>;
+      cards.push(...buildInsertionDeck(prayer, day));
+    }
+    return cards;
+  }
+
+  if (filterId?.startsWith(INSERTION_FILTER_PREFIX)) {
+    const day = filterId.slice(INSERTION_FILTER_PREFIX.length) as Exclude<SpecialDay, 'none'>;
+    return buildInsertionDeck(prayer, day);
+  }
+
+  if (!filterId || filterId === 'all') {
+    const cards: Flashcard[] = [];
+    if (prayerHasSpecialInsertions(prayer)) {
+      for (const section of getWeekdaySections(prayer)) {
+        cards.push(...buildSectionDeck(prayer, section, true));
+      }
+      for (const opt of getAvailableInsertionOptions(prayer)) {
+        if (opt.id === `${INSERTION_FILTER_PREFIX}all`) continue;
+        const day = opt.id.slice(INSERTION_FILTER_PREFIX.length) as Exclude<SpecialDay, 'none'>;
+        cards.push(...buildInsertionDeck(prayer, day));
+      }
+    } else {
+      for (const section of prayer.sections) {
+        cards.push(...buildSectionDeck(prayer, section, false));
+      }
+    }
+    return cards;
+  }
+
+  const targetSection = prayer.sections.find((s) => s.id === filterId);
+  if (!targetSection) return [];
+  return buildSectionDeck(prayer, targetSection, true);
 }
 
 /**
@@ -261,7 +331,7 @@ export function getSectionStudyStats(
   let status: SectionStudyStats['status'] = 'not-started';
   if (base.total > 0 && base.masteredCount === base.total) {
     status = 'mastered';
-  } else if (base.total > 0 && studiedCount === base.total && base.dueCount === 0) {
+  } else if (base.total > 0 && studiedCount === base.total) {
     status = 'practiced';
   } else if (seenCount > 0) {
     status = 'in-progress';
@@ -269,6 +339,74 @@ export function getSectionStudyStats(
 
   return {
     ...base,
+    seenCount,
+    studiedCount,
+    status,
+  };
+}
+
+/**
+ * Aggregate progress by unique Hebrew word across all stations of a prayer
+ * (used for overall unique-word counts without double-counting shared words).
+ */
+export function getUniqueWordStats(
+  prayer: Prayer,
+  progressMap: FlashcardProgressMap,
+  now = Date.now(),
+): SectionStudyStats {
+  const allStationCards = buildFlashcardDeck(prayer, 'all');
+  const byWord = new Map<string, Flashcard[]>();
+
+  for (const card of allStationCards) {
+    const key = card.he.trim();
+    if (!key) continue;
+    const list = byWord.get(key);
+    if (list) list.push(card);
+    else byWord.set(key, [card]);
+  }
+
+  let newCount = 0;
+  let dueCount = 0;
+  let masteredCount = 0;
+  let studiedCount = 0;
+
+  for (const cards of byWord.values()) {
+    let seen = false;
+    let due = false;
+    let mastered = false;
+    let studied = false;
+
+    for (const card of cards) {
+      const p = progressMap[card.id];
+      if (!p) continue;
+      seen = true;
+      if (p.dueDate <= now) due = true;
+      if (p.interval >= 7) mastered = true;
+      if (p.repetitions >= 1) studied = true;
+    }
+
+    if (!seen) newCount += 1;
+    if (due) dueCount += 1;
+    if (mastered) masteredCount += 1;
+    if (studied) studiedCount += 1;
+  }
+
+  const total = byWord.size;
+  const seenCount = total - newCount;
+  let status: SectionStudyStats['status'] = 'not-started';
+  if (total > 0 && masteredCount === total) {
+    status = 'mastered';
+  } else if (total > 0 && studiedCount === total) {
+    status = 'practiced';
+  } else if (seenCount > 0) {
+    status = 'in-progress';
+  }
+
+  return {
+    total,
+    newCount,
+    dueCount,
+    masteredCount,
     seenCount,
     studiedCount,
     status,

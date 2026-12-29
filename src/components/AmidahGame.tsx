@@ -25,6 +25,7 @@ import {
   getAvailableInsertionOptions,
   getInsertionInfo,
   getSectionStudyStats,
+  getUniqueWordStats,
   getWeekdaySections,
   INSERTION_FILTER_PREFIX,
   type SectionStudyStats,
@@ -1061,10 +1062,10 @@ export function AmidahGame({
     return ordered;
   }, [weekdayPieces, insertionPieces]);
 
-  const overallWordStats = useMemo(() => {
-    const fullDeck = buildFlashcardDeck(prayer, 'all');
-    return getSectionStudyStats(fullDeck, progressMap);
-  }, [prayer, progressMap]);
+  const overallWordStats = useMemo(
+    () => getUniqueWordStats(prayer, progressMap),
+    [prayer, progressMap],
+  );
 
   const pieceCounts = useMemo(() => {
     let mastered = 0;
