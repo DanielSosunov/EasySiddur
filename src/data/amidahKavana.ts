@@ -166,6 +166,11 @@ export const AMIDAH_SOURCE_MODALS = {
           'One should not ask for one’s needs in the first three [blessings of the Amidah] nor in the final three. And this is specifically [regarding] the needs of the individual, but [for the] needs of the community, it is permitted.',
       },
     ],
+    note: 'Act banner illustrations: AI-generated original line art created for Easy Siddur (no stock imagery, reference images, or third-party artwork used).',
+  },
+  generalReading: {
+    title: 'General Hebrew Reading on the Amidah (Public Domain)',
+    items: [],
     furtherReading: [
       {
         label: 'Seder HaYom, Kavanah of Amidah (Warsaw, 1876 · Hebrew)',
@@ -192,11 +197,30 @@ export const AMIDAH_SOURCE_MODALS = {
         note: 'Classic commentary on the plain meaning and biblical roots of each blessing (Hebrew PD only).',
       },
     ],
-    note: 'Act banner illustrations: AI-generated original line art created for Easy Siddur (no stock imagery, reference images, or third-party artwork used).',
   },
   opening: {
-    title: 'Opening Posture & Preparation',
+    title: 'Opening Posture: 3 Steps Back, 3 Forward & Stance',
     items: [
+      {
+        label: 'Kaf HaChayim on Orach Chayim 95:7 · Jerusalem, 1910–1933',
+        url: 'https://www.sefaria.org/Kaf_HaChayim_on_Shulchan_Arukh,_Orach_Chayim.95.7',
+        license: 'Public Domain',
+        aiTranslated: true,
+        quoteHe:
+          'ועיין להרב בן א"ח זלה"ה פ\' בשלח או\' ג\' שכתב דגם אם הוא יושב רחוק ממקום שעומד בו להתפלל ילך תחלה למקום שעומד להתפלל בו ויחזור לאחוריו ג\' פסיעות ויחזור לאותו מקום שעומד בו בתפלה',
+        quote:
+          'And see the Ben Ish Chai (Parashat Beshalach 3), who wrote that even if one is seated far from the place where one stands to pray, one should first walk to that spot, step back three paces, and return forward to the place of prayer.',
+      },
+      {
+        label: 'Kaf HaChayim on Orach Chayim 95:6 · Jerusalem, 1910–1933',
+        url: 'https://www.sefaria.org/Kaf_HaChayim_on_Shulchan_Arukh,_Orach_Chayim.95.6',
+        license: 'Public Domain',
+        aiTranslated: true,
+        quoteHe:
+          'ילך לפניו ג\' פסיעות וכו\' דכתיב ג\' הגשות לתפלה, ויגש אברהם, ויגש יהודה, ויגש אליהו',
+        quote:
+          'Take three steps forward, corresponding to three times Scripture uses “and he drew near” (va-yigash) for prayer: Abraham, Judah, and Elijah.',
+      },
       {
         label: 'Shulchan Arukh, Orach Chayim 95:1 · Sefaria Community Translation',
         url: 'https://www.sefaria.org/Shulchan_Arukh,_Orach_Chayim.95.1',
@@ -219,13 +243,6 @@ export const AMIDAH_SOURCE_MODALS = {
           'One should place one’s hands over one’s heart, as if bound (i.e. as if connected), the right [hand] over the left, and stand like a servant before one’s teacher with terror, awe, and fear.',
       },
       {
-        label: 'Shulchan Arukh, Orach Chayim 98:1 · Sefaria Community Translation',
-        url: 'https://www.sefaria.org/Shulchan_Arukh,_Orach_Chayim.98.1',
-        license: 'CC0',
-        quote:
-          'One who prays needs to concentrate on the meaning of the words which one brings forth from one’s mouth. One should consider [it] as if the Divine Presence is opposite one, and remove all distracting thoughts from one, until one’s thought and intention remain purely about one’s prayer.',
-      },
-      {
         label: 'Shulchan Arukh, Orach Chayim 101:2 · Sefaria Community Translation',
         url: 'https://www.sefaria.org/Shulchan_Arukh,_Orach_Chayim.101.2',
         license: 'CC0',
@@ -240,15 +257,7 @@ export const AMIDAH_SOURCE_MODALS = {
           'Since the greatness of prayer nourishes both the upper and lower worlds through it, as it is a pillar of the universe, and even to the upper worlds abundance will flow through it, therefore the Holy Zohar cautioned to pray quietly until even his own ears do not hear his voice.',
       },
     ],
-    furtherReading: [
-      {
-        label: 'Kaf HaChayim on Orach Chayim 95:6–7 (Jerusalem, 1910–1933 · Hebrew)',
-        url: 'https://www.sefaria.org/Kaf_HaChayim_on_Shulchan_Arukh,_Orach_Chayim.95.7',
-        license: 'Public Domain',
-        note: 'Explains taking 3 steps back and then 3 steps forward (citing Ben Ish Chai, Beshalach 3, and the 3 “va-yigash” verses — Abraham, Judah, Elijah). Hebrew PD only.',
-      },
-    ],
-    note: 'Edot HaMizrach nuances: (1) The 3 steps forward in OC 95:1 appear in a parenthetical note citing the Rokeach; Kaf HaChayim (95:6–7) records the widespread Sephardic practice of stepping 3 steps back first, then 3 steps forward. (2) Shulchan Arukh (OC 101:2) teaches whispering softly enough for your own ears to hear, while Ben Ish Hai notes the Zohar & Arizal custom of silent whispering so even your own ears do not hear.',
+    note: 'Edot HaMizrach nuances: (1) Stepping 3 steps forward appears in OC 95:1 as a parenthetical note citing the Rokeach; Kaf HaChayim (95:6–7) records the widespread Sephardic practice of stepping back 3 paces first, then forward 3. (2) Shulchan Arukh (OC 101:2) teaches whispering softly enough for your own ears to hear, while Ben Ish Hai notes the Zohar & Arizal custom of silent whispering so even your own ears do not hear.',
   },
   avot: {
     title: '1. Avot (Patriarchs)',
@@ -260,6 +269,7 @@ export const AMIDAH_SOURCE_MODALS = {
         quote:
           'One who prays [the Amidah] needs to direct one’s intention for all the blessings, but if one is not able to direct one’s intention during all of them, one should at least concentrate on the blessing of the forefathers [the first blessing of the Amidah].',
       },
+      OC_113_1,
       {
         label: 'Shulchan Arukh, Orach Chayim 113:9 · Sefaria Community Translation',
         url: 'https://www.sefaria.org/Shulchan_Arukh,_Orach_Chayim.113.9',
@@ -298,6 +308,7 @@ export const AMIDAH_SOURCE_MODALS = {
   'kedushat-hashem': {
     title: '3. Kedushat HaShem (Holiness)',
     items: [
+      OC_113_1,
       {
         label: 'Order of the Amidah · Megillah 17b · Daf Shevui',
         url: 'https://www.sefaria.org/Megillah.17b',
@@ -389,9 +400,9 @@ export const AMIDAH_SOURCE_MODALS = {
         license: 'Public Domain',
         aiTranslated: true,
         quoteHe:
-          'ומסיים בה (גואל ישראל) כי הוא אשר גאל את אבותינו ממצרים ומן הגליות והשעבודים אחרים והוא הגואל אותנו בכל יום ויום בהיותנו בגלות מכמה צרות צרורות',
+          'ראה נא. גאולה אחר סליחה כי אין לנו כח ואפשרות ללמוד התורה ולקיים המצות כראוי בהיותנו מוטבעים בבוץ רגלינו בתוך הגלות המר והנמהר הזה ... ומסיים בה (גואל ישראל) כי הוא אשר גאל את אבותינו ממצרים ומן הגליות והשעבודים אחרים והוא הגואל אותנו בכל יום ויום בהיותנו בגלות מכמה צרות צרורות',
         quote:
-          'And conclude “Redeemer of Israel,” for He is the One who redeemed our ancestors from Egypt and from other exiles and subjugations, and He redeems us every single day while in exile from countless pressing troubles.',
+          'Redemption follows forgiveness because we lack strength to study Torah and fulfill mitzvot properly while weighed down in bitter exile... And conclude “Redeemer of Israel,” for He redeemed our ancestors from Egypt and other exiles, and redeems us every single day from countless pressing troubles.',
       },
       {
         label: 'Order of the Amidah · Megillah 17b · Daf Shevui',
@@ -684,8 +695,8 @@ export const AMIDAH_SOURCE_MODALS = {
       },
     ],
   },
-  closing: {
-    title: 'Elohai Netzor & Stepping Back',
+  closingText: {
+    title: 'Elohai Netzor (Closing Prayer)',
     items: [
       {
         label: 'Seder HaYom, Kavanah of Amidah 17 · Warsaw, 1876',
@@ -704,6 +715,11 @@ export const AMIDAH_SOURCE_MODALS = {
         quote:
           'Mar b. Kabina used to add at the conclusion of his prayer : O my God ! (Guard my tongue from evil and my lips from speaking guile ; and to such as curse me let my soul be dumb, yea, let my soul be unto all as the dust. Open my heart to Thy Torah, and let my soul pursue Thy commandments.',
       },
+    ],
+  },
+  closingSteps: {
+    title: 'Closing: 3 Steps Back & Bowing Left, Right, Center',
+    items: [
       {
         label: 'Shulchan Arukh, Orach Chayim 123:1 · Sefaria Community Translation',
         url: 'https://www.sefaria.org/Shulchan_Arukh,_Orach_Chayim.123.1',
@@ -932,11 +948,10 @@ export const AMIDAH_SECTION_KAVANA: Readonly<Record<string, AmidahSectionKavana>
     },
   },
   'amidah-closing': {
-    actLabel: 'Closing & Exit',
+    actLabel: 'Closing Prayer',
     motif: 'closing',
-    bowBadge: '3 Steps Back · Bow L / R / C',
-    focusLine: 'Ask God to keep your tongue aligned with your heart, then step back 3 and bow.',
-    sourceKey: 'closing',
+    focusLine: 'Ask God to guard your tongue and keep your mouth aligned with your heart.',
+    sourceKey: 'closingText',
   },
 };
 

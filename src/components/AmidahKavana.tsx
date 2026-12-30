@@ -286,7 +286,7 @@ export function AmidahBowSteps({
           onClick={onOpenBowSource}
           className="text-[10px] font-semibold text-brass-600 dark:text-[#E2B869] underline decoration-brass-500/40 underline-offset-2 hover:opacity-80"
         >
-          How &amp; when to bow (OC 113:4–7)
+          Bowing sources (OC 113 · 121 · MT 5:10)
         </button>
       </div>
     </div>
@@ -390,7 +390,7 @@ export function AmidahPostureBanner({
           onClick={onOpenSource}
           className="shrink-0 text-[11px] font-semibold text-brass-600 dark:text-[#E2B869] underline decoration-brass-500/40 underline-offset-2 hover:opacity-80"
         >
-          {isOpen ? 'Sources (OC 95:1–3 · Kaf HaChayim 95:7)' : 'Sources (OC 123:1–4 · MT 5:11)'}
+          {isOpen ? 'Sources (OC 95 · 101:2 · Kaf HaChayim · Ben Ish Hai)' : 'Sources (OC 123:1–4 · MT 5:11)'}
         </button>
       </div>
 
@@ -485,13 +485,22 @@ export function AmidahActsMiniMap({
             <span>
               Bow <strong>only</strong> at: Avot start &amp; end · Modim start &amp; end (never on every blessing).
             </span>
-            <button
-              type="button"
-              onClick={() => onOpenSources('acts')}
-              className="text-brass-600 dark:text-[#E2B869] underline underline-offset-2 shrink-0"
-            >
-              Berakhot 34a · PD
-            </button>
+            <div className="flex items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => onOpenSources('bowing')}
+                className="text-brass-600 dark:text-[#E2B869] underline underline-offset-2"
+              >
+                OC 113:1 · Bowing Rules
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenSources('generalReading')}
+                className="text-ink-700 dark:text-white/65 hover:text-brass-600 dark:hover:text-[#E2B869] underline underline-offset-2"
+              >
+                Hebrew Reading
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -590,7 +599,7 @@ export function AmidahActBanner({
               onClick={onOpenSources}
               className="text-[11px] text-brass-600 dark:text-[#E2B869] hover:underline underline-offset-2"
             >
-              Source
+              Source &amp; Art Note
             </button>
           </div>
         </div>
@@ -853,46 +862,48 @@ export function AmidahSourceModal({
           </button>
         </div>
 
-        <div className="space-y-3">
-          {entry.items.map((item, i) => (
-            <div
-              key={i}
-              className="rounded-xl border border-parchment-200 dark:border-white/10 bg-parchment-50/70 dark:bg-white/[0.03] p-3.5 space-y-2"
-            >
-              {item.quoteHe && (
-                <p
-                  className="hebrew-text font-he-frank text-sm sm:text-[15px] text-right text-ink-900 dark:text-[#F6F2EA] leading-relaxed"
-                  lang="he"
-                  dir="rtl"
-                >
-                  {item.quoteHe}
-                </p>
-              )}
-              <blockquote className="text-xs sm:text-[13px] text-ink-900 dark:text-[#F1ECE2] leading-relaxed italic">
-                “{item.quote}”
-              </blockquote>
-              <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                <a
-                  href={item.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-brass-600 dark:text-[#E2B869] hover:underline underline-offset-2"
-                >
-                  <span>{item.label}</span>
-                  <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
-                </a>
-                <span className="inline-block rounded-full bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 px-1.5 py-0.5 text-[10px] font-semibold">
-                  {item.license}
-                </span>
-                {item.aiTranslated && (
-                  <span className="inline-block rounded-full bg-amber-500/15 text-amber-900 dark:text-amber-300 px-1.5 py-0.5 text-[10px] font-semibold">
-                    AI-translated from Hebrew PD
-                  </span>
+        {entry.items.length > 0 && (
+          <div className="space-y-3">
+            {entry.items.map((item, i) => (
+              <div
+                key={i}
+                className="rounded-xl border border-parchment-200 dark:border-white/10 bg-parchment-50/70 dark:bg-white/[0.03] p-3.5 space-y-2"
+              >
+                {item.quoteHe && (
+                  <p
+                    className="hebrew-text font-he-frank text-sm sm:text-[15px] text-right text-ink-900 dark:text-[#F6F2EA] leading-relaxed"
+                    lang="he"
+                    dir="rtl"
+                  >
+                    {item.quoteHe}
+                  </p>
                 )}
+                <blockquote className="text-xs sm:text-[13px] text-ink-900 dark:text-[#F1ECE2] leading-relaxed italic">
+                  “{item.quote}”
+                </blockquote>
+                <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                  <a
+                    href={item.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-brass-600 dark:text-[#E2B869] hover:underline underline-offset-2"
+                  >
+                    <span>{item.label}</span>
+                    <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  </a>
+                  <span className="inline-block rounded-full bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 px-1.5 py-0.5 text-[10px] font-semibold">
+                    {item.license}
+                  </span>
+                  {item.aiTranslated && (
+                    <span className="inline-block rounded-full bg-amber-500/15 text-amber-900 dark:text-amber-300 px-1.5 py-0.5 text-[10px] font-semibold">
+                      AI-translated from Hebrew PD
+                    </span>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
 
         {entry.note && (
           <p className="text-[11px] text-ink-700 dark:text-white/65 leading-relaxed border-t border-parchment-200 dark:border-white/10 pt-3">

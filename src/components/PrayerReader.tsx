@@ -541,7 +541,7 @@ export function PrayerReader({
                   </div>
                 </div>
 
-                {amidahSectionKavana && (
+                {amidahSectionKavana && section.id !== 'amidah-opening' && (
                   <AmidahBlessingCard
                     kavana={amidahSectionKavana}
                     open={isAmidahKavana}
@@ -712,7 +712,7 @@ export function PrayerReader({
                           <div className="pt-3">
                             <AmidahPostureBanner
                               kind="closing"
-                              onOpenSource={() => setAmidahSourceModal('closing')}
+                              onOpenSource={() => setAmidahSourceModal('closingSteps')}
                             />
                           </div>
                         )}
