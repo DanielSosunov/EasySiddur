@@ -1,19 +1,20 @@
-import { BookOpen, ChevronDown, Coffee, Database, ExternalLink, Gamepad2, GraduationCap, HeartHandshake, Languages, LayoutGrid, Map as MapIcon, Menu, MessageCircleHeart, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { BookOpen, Coffee, Database, ExternalLink, Gamepad2, GraduationCap, HeartHandshake, Languages, LayoutGrid, ListOrdered, Map as MapIcon, Menu, MessageCircleHeart, SlidersHorizontal, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { NUSACH_OPTIONS, PRAYER_OPTIONS } from '../data/metadata';
 import type { PrayerId, ReaderSettings } from '../types/prayer';
 
-export type AppView = 'pray' | 'study' | 'game-amidah' | 'alef-bet' | 'shema-kavana' | 'hitbodedut' | 'settings' | 'export-data';
+export type AppView = 'pray' | 'study' | 'game-amidah' | 'game-amidah-order' | 'alef-bet' | 'hitbodedut' | 'settings' | 'export-data';
 export type AmidahViewMode = 'map' | 'list';
 
 interface TopBarProps {
   settings: ReaderSettings;
   activeView: AppView;
   amidahViewMode?: AmidahViewMode;
+  isShemaCosmic?: boolean;
   onChangeAmidahViewMode?: (mode: AmidahViewMode) => void;
   onChangeView: (view: AppView) => void;
-  onChangePrayer: (prayer: PrayerId) => void;
+  onSelectPrayer: (prayer: PrayerId) => void;
 }
 
 const DEFAULT_LABEL_FONT_PX = 14;
@@ -23,20 +24,18 @@ export function TopBar({
   settings,
   activeView,
   amidahViewMode = 'map',
+  isShemaCosmic = false,
   onChangeAmidahViewMode,
   onChangeView,
-  onChangePrayer,
+  onSelectPrayer,
 }: TopBarProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [prayerOpen, setPrayerOpen] = useState(false);
   const [labelFontPx, setLabelFontPx] = useState(DEFAULT_LABEL_FONT_PX);
 
   const headerRef = useRef<HTMLDivElement>(null);
   const nusachLabelRef = useRef<HTMLSpanElement>(null);
-  const prayerLabelRef = useRef<HTMLSpanElement>(null);
 
   const activeNusach = NUSACH_OPTIONS[0];
-  const activePrayer = PRAYER_OPTIONS.find((p) => p.id === settings.prayer) ?? PRAYER_OPTIONS[0];
 
   useLayoutEffect(() => {
     const header = headerRef.current;
@@ -44,20 +43,14 @@ export function TopBar({
 
     const fitLabels = () => {
       const nusachEl = nusachLabelRef.current;
-      const prayerEl = prayerLabelRef.current;
-      if (!nusachEl || !prayerEl) return;
+      if (!nusachEl) return;
 
       let size = DEFAULT_LABEL_FONT_PX;
       nusachEl.style.fontSize = `${size}px`;
-      prayerEl.style.fontSize = `${size}px`;
 
-      while (
-        size > MIN_LABEL_FONT_PX &&
-        (nusachEl.scrollWidth > nusachEl.clientWidth || prayerEl.scrollWidth > prayerEl.clientWidth)
-      ) {
+      while (size > MIN_LABEL_FONT_PX && nusachEl.scrollWidth > nusachEl.clientWidth) {
         size -= 1;
         nusachEl.style.fontSize = `${size}px`;
-        prayerEl.style.fontSize = `${size}px`;
       }
 
       setLabelFontPx(size);
@@ -68,29 +61,31 @@ export function TopBar({
     const observer = new ResizeObserver(fitLabels);
     observer.observe(header);
     return () => observer.disconnect();
-  }, [activeNusach.label, activePrayer.label]);
+  }, [activeNusach.label]);
 
   useEffect(() => {
-    if (!prayerOpen && !sidebarOpen) return;
+    if (!sidebarOpen) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = prevOverflow;
     };
-  }, [prayerOpen, sidebarOpen]);
+  }, [sidebarOpen]);
 
-  const isKavana = activeView === 'shema-kavana' || activeView === 'hitbodedut';
+  const isKavana = activeView === 'hitbodedut';
+  const useCosmicPalette = isKavana || isShemaCosmic;
   const isGameMap = activeView === 'game-amidah' && amidahViewMode === 'map';
-  const showPrayerSelector = !isKavana && activeView !== 'game-amidah' && activeView !== 'alef-bet';
 
   return (
     <header
-      className={`no-print ${
+      className={`no-print transition-colors duration-700 ease-in-out ${
         isKavana
           ? 'bg-transparent'
           : isGameMap
             ? 'bg-parchment-50/90 dark:bg-[#141311]/90 backdrop-blur-md'
-            : 'border-b border-parchment-200 dark:border-white/10 bg-parchment-50/95 dark:bg-[#141311]/95 backdrop-blur-md'
+            : isShemaCosmic
+              ? 'border-b border-[#D4AF37]/20 bg-[#070912]/80 backdrop-blur-md'
+              : 'border-b border-parchment-200 dark:border-white/10 bg-parchment-50/95 dark:bg-[#141311]/95 backdrop-blur-md'
       }`}
     >
       <div
@@ -99,16 +94,13 @@ export function TopBar({
           isGameMap ? 'max-w-5xl px-3 sm:px-4 py-2.5' : 'max-w-4xl px-4 py-3'
         }`}
       >
-        {/* Left: Menu Button (+ Map/List in Game Map mode, or Nusach & Prayer otherwise) */}
+        {/* Left: Menu Button (+ Map/List in Game Map mode, or Nusach otherwise) */}
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <button
             type="button"
-            onClick={() => {
-              setSidebarOpen(true);
-              setPrayerOpen(false);
-            }}
-            className={`h-9 w-9 shrink-0 rounded-xl border flex items-center justify-center transition-colors ${
-              isKavana
+            onClick={() => setSidebarOpen(true)}
+            className={`h-9 w-9 shrink-0 rounded-xl border flex items-center justify-center transition-colors duration-700 ease-in-out ${
+              useCosmicPalette
                 ? 'border-white/15 bg-white/5 text-[#F4EFE6] hover:bg-white/10'
                 : 'border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] text-ink-900 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
             }`}
@@ -146,15 +138,15 @@ export function TopBar({
               <div className="max-w-full flex items-center gap-1.5 rounded-lg px-2 py-1 text-left">
                 <div className="min-w-0">
                   <div
-                    className={`text-[11px] uppercase tracking-wider font-medium leading-none ${
-                      isKavana ? 'text-[#E5C158]' : 'text-brass-600 dark:text-brass-500'
+                    className={`text-[11px] uppercase tracking-wider font-medium leading-none transition-colors duration-700 ease-in-out ${
+                      useCosmicPalette ? 'text-[#E5C158]' : 'text-brass-600 dark:text-brass-500'
                     }`}
                   >
                     Nusach
                   </div>
                   <div
-                    className={`flex items-center gap-1.5 font-semibold min-w-0 ${
-                      isKavana ? 'text-[#FAF6EE]' : 'text-ink-900 dark:text-[#F1ECE2]'
+                    className={`flex items-center gap-1.5 font-semibold min-w-0 transition-colors duration-700 ease-in-out ${
+                      useCosmicPalette ? 'text-[#FAF6EE]' : 'text-ink-900 dark:text-[#F1ECE2]'
                     }`}
                   >
                     <span
@@ -167,95 +159,6 @@ export function TopBar({
                   </div>
                 </div>
               </div>
-            </div>
-          )}
-
-          {/* Prayer Dropdown Selector */}
-          {showPrayerSelector && (
-            <div className="relative min-w-0">
-          <button
-            type="button"
-            onClick={() => {
-              setPrayerOpen((o) => !o);
-            }}
-            className="max-w-full flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-left hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors border border-parchment-200/80 dark:border-white/10"
-            aria-expanded={prayerOpen}
-            aria-label="Select prayer"
-          >
-            <div className="min-w-0">
-              <div className="text-[11px] uppercase tracking-wider font-medium text-brass-600 dark:text-brass-500 leading-none">
-                Prayer
-              </div>
-              <div className="flex items-center gap-1.5 font-semibold text-ink-900 dark:text-[#F1ECE2] min-w-0">
-                <span
-                  ref={prayerLabelRef}
-                  style={{ fontSize: `${labelFontPx}px` }}
-                  className="truncate"
-                >
-                  {activePrayer.label}
-                </span>
-                <ChevronDown className="h-3.5 w-3.5 opacity-60 shrink-0" />
-              </div>
-            </div>
-          </button>
-
-          {prayerOpen &&
-            createPortal(
-              <div
-                className="no-print fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
-                onClick={() => setPrayerOpen(false)}
-                role="dialog"
-                aria-modal="true"
-                aria-label="Select prayer"
-              >
-                <div
-                  className="w-full max-w-sm max-h-[75dvh] flex flex-col rounded-2xl border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] shadow-2xl"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div className="shrink-0 flex items-center justify-between px-5 py-3 border-b border-parchment-200 dark:border-white/10">
-                    <h2 className="text-sm font-semibold text-ink-900 dark:text-[#F1ECE2]">
-                      Select Prayer
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => setPrayerOpen(false)}
-                      className="h-8 w-8 flex items-center justify-center rounded-lg text-ink-500 dark:text-white/60 hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
-                      aria-label="Close prayer selector"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-                  <div className="overflow-y-auto flex-1 p-2 space-y-1">
-                    {PRAYER_OPTIONS.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        disabled={!p.available}
-                        onClick={() => {
-                          if (p.available) {
-                            onChangePrayer(p.id);
-                            setPrayerOpen(false);
-                          }
-                        }}
-                        className={`w-full text-left rounded-xl px-3 py-2.5 transition-colors flex items-center justify-between gap-2 ${
-                          p.id === settings.prayer
-                            ? 'bg-parchment-100 dark:bg-white/10 font-semibold'
-                            : p.available
-                              ? 'hover:bg-parchment-50 dark:hover:bg-white/5'
-                              : 'opacity-55 cursor-not-allowed'
-                        }`}
-                      >
-                        <span className="text-sm text-ink-900 dark:text-[#F1ECE2]">{p.label}</span>
-                        <span className="hebrew-text font-he-frank text-sm text-ink-500 dark:text-white/60">
-                          {p.hebrewLabel}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>,
-              document.body,
-            )}
             </div>
           )}
         </div>
@@ -276,7 +179,11 @@ export function TopBar({
               <button
                 type="button"
                 onClick={() => onChangeView('pray')}
-                className="h-9 w-9 shrink-0 rounded-xl bg-ink-900 dark:bg-brass-500 text-parchment-50 flex items-center justify-center shadow-sm hover:opacity-90 transition-opacity"
+                className={`h-9 w-9 shrink-0 rounded-xl flex items-center justify-center shadow-sm transition-colors duration-700 ease-in-out ${
+                  isShemaCosmic
+                    ? 'bg-[#D4AF37] text-[#070912] hover:bg-[#E5C158]'
+                    : 'bg-ink-900 dark:bg-brass-500 text-parchment-50 hover:opacity-90'
+                }`}
                 aria-label="Easy Siddur Home"
                 title="Easy Siddur"
               >
@@ -337,21 +244,47 @@ export function TopBar({
 
                 <div className="my-2 border-t border-parchment-200 dark:border-white/10" />
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    onChangeView('pray');
-                    setSidebarOpen(false);
-                  }}
-                  className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
-                    activeView === 'pray'
-                      ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-white'
-                      : 'text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
-                  }`}
-                >
-                  <BookOpen className="h-4 w-4" />
-                  <span>Pray</span>
-                </button>
+                <div className="px-3 pt-1 pb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-brass-600 dark:text-[#E2B869]">
+                  Prayers
+                </div>
+
+                {PRAYER_OPTIONS.map((p) => {
+                  const isActive = activeView === 'pray' && settings.prayer === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      disabled={!p.available}
+                      onClick={() => {
+                        if (!p.available) return;
+                        onSelectPrayer(p.id);
+                        setSidebarOpen(false);
+                      }}
+                      className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium transition-colors ${
+                        isActive
+                          ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-white'
+                          : p.available
+                            ? 'text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
+                            : 'opacity-55 cursor-not-allowed text-ink-500 dark:text-white/40'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <BookOpen className="h-4 w-4 shrink-0" />
+                        <span className="truncate">{p.label}</span>
+                      </span>
+                      <span
+                        className={`hebrew-text font-he-frank text-sm shrink-0 ${
+                          isActive ? 'text-white/85' : 'text-ink-500 dark:text-white/55'
+                        }`}
+                        lang="he"
+                      >
+                        {p.hebrewLabel}
+                      </span>
+                    </button>
+                  );
+                })}
+
+                <div className="my-2 border-t border-parchment-200 dark:border-white/10" />
 
                 <button
                   type="button"
@@ -388,6 +321,22 @@ export function TopBar({
                 <button
                   type="button"
                   onClick={() => {
+                    onChangeView('game-amidah-order');
+                    setSidebarOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors ${
+                    activeView === 'game-amidah-order'
+                      ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-white'
+                      : 'text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
+                  }`}
+                >
+                  <ListOrdered className="h-4 w-4 shrink-0" />
+                  <span>Game - Amidah Order</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
                     onChangeView('alef-bet');
                     setSidebarOpen(false);
                   }}
@@ -402,22 +351,6 @@ export function TopBar({
                 </button>
 
                 <div className="my-2 border-t border-parchment-200 dark:border-white/10" />
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    onChangeView('shema-kavana');
-                    setSidebarOpen(false);
-                  }}
-                  className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors ${
-                    activeView === 'shema-kavana'
-                      ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-white'
-                      : 'text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
-                  }`}
-                >
-                  <Sparkles className="h-4 w-4 shrink-0" />
-                  <span>Kabbalah - Shema Declaration</span>
-                </button>
 
                 <button
                   type="button"

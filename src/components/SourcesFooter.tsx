@@ -9,6 +9,7 @@ interface SourcesFooterProps {
   sections: readonly SourceSection[];
   emptyMessage?: string;
   fallbackAttribution?: string;
+  isCosmic?: boolean;
 }
 
 /**
@@ -19,13 +20,24 @@ export function SourcesFooter({
   sections,
   emptyMessage = 'Not yet sourced.',
   fallbackAttribution,
+  isCosmic = false,
 }: SourcesFooterProps) {
   return (
-    <footer className="mt-14 pt-6 border-t border-parchment-200 dark:border-white/10 text-xs text-ink-500 dark:text-white/45 leading-relaxed space-y-3">
+    <footer
+      className={`mt-14 pt-6 border-t text-xs leading-relaxed space-y-3 transition-colors duration-700 ease-in-out ${
+        isCosmic
+          ? 'border-[#232742]/80 text-[#8D88A3]'
+          : 'border-parchment-200 dark:border-white/10 text-ink-500 dark:text-white/45'
+      }`}
+    >
       <div className="space-y-2.5">
         {sections.map(({ label, entries }) => (
           <div key={label} className="space-y-0.5">
-            <div className="font-semibold text-ink-700 dark:text-white/70 uppercase tracking-wider text-[10px]">
+            <div
+              className={`font-semibold uppercase tracking-wider text-[10px] transition-colors duration-700 ease-in-out ${
+                isCosmic ? 'text-[#D6D1E6]' : 'text-ink-700 dark:text-white/70'
+              }`}
+            >
               {label}
             </div>
             {entries && entries.length > 0 ? (

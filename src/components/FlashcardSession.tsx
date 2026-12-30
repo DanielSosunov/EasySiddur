@@ -13,13 +13,14 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { PRAYER_OPTIONS } from '../data/metadata';
 import type {
   Flashcard,
   FlashcardProgress,
   FlashcardProgressMap,
   ReviewRating,
 } from '../types/flashcard';
-import type { Prayer, ReaderSettings } from '../types/prayer';
+import type { Prayer, PrayerId, ReaderSettings } from '../types/prayer';
 import {
   buildFlashcardDeck,
   buildStudyQueue,
@@ -44,6 +45,7 @@ interface FlashcardSessionProps {
   progressMap: FlashcardProgressMap;
   initialSectionId?: string;
   streakDays?: number;
+  onChangePrayer?: (prayer: PrayerId) => void;
   onChangeSection?: (sectionId: string) => void;
   onCardRated?: (card: Flashcard, scopeId: string, isExtraPractice: boolean) => void;
   onOpenAmidahGame?: () => void;
@@ -105,6 +107,7 @@ export function FlashcardSession({
   progressMap,
   initialSectionId,
   streakDays = 0,
+  onChangePrayer,
   onChangeSection,
   onCardRated,
   onOpenAmidahGame,
@@ -541,6 +544,21 @@ export function FlashcardSession({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          {onChangePrayer && (
+            <select
+              value={prayer.id}
+              onChange={(e) => onChangePrayer(e.target.value as PrayerId)}
+              aria-label="Select prayer to study"
+              className="max-w-full rounded-lg border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] px-2.5 py-1.5 text-xs font-medium text-ink-800 dark:text-[#F1ECE2] focus:outline-none focus:ring-2 focus:ring-brass-500/40"
+            >
+              {PRAYER_OPTIONS.filter((p) => p.available).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          )}
+
           {(prayer.sections.length > 1 || insertionOptions.length > 0) && (
             <select
               value={selectedSectionId}

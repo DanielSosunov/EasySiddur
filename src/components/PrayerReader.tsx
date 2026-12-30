@@ -1,5 +1,6 @@
-import { Info, X } from 'lucide-react';
+import { GraduationCap, Info, ListOrdered, Network, Sparkles, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import type { AshreiSourceKey } from '../data/ashreiVisualization';
 import { getNusachMeta } from '../data/metadata';
 import type {
   HebrewFont,
@@ -13,7 +14,15 @@ import type {
 import { isConditionActive } from '../utils/conditions';
 import { formatHebrew } from '../utils/hebrew';
 import { AmidahOptionsBar } from './AmidahOptionsBar';
+import ShemaKavana from './ShemaKavana';
 import { SourcesFooter } from './SourcesFooter';
+import {
+  ASHREI_VERSE_MAP,
+  AshreiAlphabetRibbon,
+  AshreiNunBridge,
+  AshreiSourcesModal,
+  AshreiVisualizeIntro,
+} from './VisualizeAshrei';
 
 interface PrayerReaderProps {
   prayer: Prayer;
@@ -22,6 +31,16 @@ interface PrayerReaderProps {
   onClearScrollTarget?: () => void;
   onChangeSeason: (season: SeasonOption) => void;
   onChangeSpecialDay: (day: SpecialDay) => void;
+  onOpenStudy?: () => void;
+  onOpenAmidahOrder?: () => void;
+  shemaKavana?: boolean;
+  onToggleShemaKavana?: () => void;
+  isShemaCosmic?: boolean;
+  shemaAnimationsOn?: boolean;
+  onToggleShemaAnimations?: () => void;
+  onShemaScrollPastChange?: (scrolledPast: boolean) => void;
+  ashreiVisualize?: boolean;
+  onToggleAshreiVisualize?: () => void;
 }
 
 const FONT_CLASS: Record<HebrewFont, string> = {
@@ -79,6 +98,16 @@ export function PrayerReader({
   onClearScrollTarget,
   onChangeSeason,
   onChangeSpecialDay,
+  onOpenStudy,
+  onOpenAmidahOrder,
+  shemaKavana = false,
+  onToggleShemaKavana,
+  isShemaCosmic = false,
+  shemaAnimationsOn = true,
+  onToggleShemaAnimations,
+  onShemaScrollPastChange,
+  ashreiVisualize = false,
+  onToggleAshreiVisualize,
 }: PrayerReaderProps) {
   const nusachMeta = getNusachMeta(prayer.nusach);
   const fontClass = FONT_CLASS[settings.hebrewFont];
@@ -91,6 +120,13 @@ export function PrayerReader({
   const vocabEnSize = VOCAB_ENGLISH_SIZE[englishScale];
 
   const [selectedWord, setSelectedWord] = useState<WordToken | null>(null);
+  const [ashreiKavanaHints, setAshreiKavanaHints] = useState(true);
+  const [ashreiSourceModal, setAshreiSourceModal] = useState<AshreiSourceKey | null>(null);
+
+  const isAshreiVisual = prayer.id === 'ashrei' && ashreiVisualize;
+  const jumpToElement = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   useEffect(() => {
     if (!selectedWord) return;
@@ -121,43 +157,229 @@ export function PrayerReader({
     };
   }, [prayer.id, scrollTargetSection, onClearScrollTarget]);
 
+  useEffect(() => {
+    if (prayer.id !== 'shema' || !shemaKavana || !onShemaScrollPastChange) {
+      onShemaScrollPastChange?.(false);
+      return;
+    }
+
+    let rafId = 0;
+    let lastPast: boolean | null = null;
+
+    const evaluate = () => {
+      rafId = 0;
+      const veahavtaEl = document.getElementById('sec-veahavta');
+      if (!veahavtaEl) return;
+
+      const vh = window.innerHeight || 800;
+      const top = veahavtaEl.getBoundingClientRect().top;
+
+      // Hysteresis thresholds prevent flicker if a user pauses near the boundary:
+      // fade out once Ve'ahavta enters the upper-middle zone (<= 55% vh),
+      // and restore cosmic mode only when scrolling back up so Ve'ahavta drops below 72% vh.
+      let nextPast = lastPast ?? false;
+      if (!nextPast && top <= vh * 0.55) {
+        nextPast = true;
+      } else if (nextPast && top >= vh * 0.72) {
+        nextPast = false;
+      }
+
+      if (nextPast !== lastPast) {
+        lastPast = nextPast;
+        onShemaScrollPastChange(nextPast);
+      }
+    };
+
+    const schedule = () => {
+      if (!rafId) {
+        rafId = requestAnimationFrame(evaluate);
+      }
+    };
+
+    evaluate();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+    };
+  }, [prayer.id, shemaKavana, onShemaScrollPastChange]);
+
+  const isCosmic = prayer.id === 'shema' && isShemaCosmic;
   const isPeekHelpful = !settings.showTranslit || !settings.showEnglish;
   const visibleSections = prayer.sections.filter((section) =>
     isConditionActive(section.when, settings.season, settings.specialDay),
   );
 
   return (
-    <main className="print-container w-full min-w-0 mx-auto max-w-4xl px-4 py-8 sm:py-10 pb-28">
+    <main className="print-container relative z-10 w-full min-w-0 mx-auto max-w-4xl px-4 py-8 sm:py-10 pb-28">
       {/* Prayer Header */}
-      <div className="mb-8 sm:mb-10 pb-6 border-b border-parchment-200 dark:border-white/10">
+      <div
+        className={`mb-8 sm:mb-10 pb-6 border-b transition-colors duration-700 ease-in-out ${
+          isCosmic
+            ? 'border-[#232742]/80'
+            : 'border-parchment-200 dark:border-white/10'
+        }`}
+      >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="ltr-text min-w-0">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-brass-500/10 text-brass-600 dark:text-[#E2B869] px-2.5 py-0.5 text-xs font-semibold tracking-wide mb-2">
+            <div
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold tracking-wide mb-2 transition-colors duration-700 ease-in-out ${
+                isCosmic
+                  ? 'bg-[#15182B]/80 border border-[#D4AF37]/25 text-[#E5C158]'
+                  : 'bg-brass-500/10 text-brass-600 dark:text-[#E2B869]'
+              }`}
+            >
               {nusachMeta.label} · {nusachMeta.hebrewLabel}
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-ink-900 dark:text-[#F6F2EA]">
+            <h1
+              className={`text-2xl sm:text-3xl font-bold tracking-tight transition-colors duration-700 ease-in-out ${
+                isCosmic ? 'text-[#FAF6EE]' : 'text-ink-900 dark:text-[#F6F2EA]'
+              }`}
+            >
               {prayer.titleEn}
             </h1>
-            <p className="text-sm text-ink-500 dark:text-white/60 mt-1 max-w-xl leading-relaxed">
+            <p
+              className={`text-sm mt-1 max-w-xl leading-relaxed transition-colors duration-700 ease-in-out ${
+                isCosmic ? 'text-[#B8B3CC]' : 'text-ink-500 dark:text-white/60'
+              }`}
+            >
               {prayer.subtitle}
             </p>
           </div>
           <div
-            className={`hebrew-text ${fontClass} text-3xl sm:text-4xl font-medium text-ink-900 dark:text-[#F6F2EA] leading-relaxed`}
+            className={`hebrew-text ${fontClass} text-3xl sm:text-4xl font-medium leading-relaxed transition-colors duration-700 ease-in-out ${
+              isCosmic ? 'text-[#FAF6EE]' : 'text-ink-900 dark:text-[#F6F2EA]'
+            }`}
             lang="he"
           >
             {formatHebrew(prayer.titleHe, settings.showNikud)}
           </div>
         </div>
 
+        {/* Amidah Study & Order Game quick links */}
+        {prayer.id === 'amidah' && (onOpenStudy || onOpenAmidahOrder) && (
+          <div className="no-print mt-4 flex flex-wrap items-center gap-2">
+            {onOpenStudy && (
+              <a
+                href="/study/amidah"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOpenStudy();
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-ink-900 dark:bg-brass-500 px-3.5 py-2 text-xs font-semibold text-parchment-50 dark:text-[#1C1A17] shadow-sm hover:opacity-90 transition-opacity"
+              >
+                <GraduationCap className="h-3.5 w-3.5 shrink-0" />
+                <span>Study</span>
+              </a>
+            )}
+            {onOpenAmidahOrder && (
+              <a
+                href="/game/amidah-order"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOpenAmidahOrder();
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-parchment-300 dark:border-white/15 bg-white dark:bg-[#1C1A17] px-3.5 py-2 text-xs font-semibold text-ink-800 dark:text-[#F1ECE2] shadow-sm hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+              >
+                <ListOrdered className="h-3.5 w-3.5 text-brass-600 dark:text-[#E2B869] shrink-0" />
+                <span>Check Order</span>
+              </a>
+            )}
+          </div>
+        )}
+
+        {/* Shema Kabbalah Mode toggle */}
+        {prayer.id === 'shema' && onToggleShemaKavana && (
+          <div className="no-print mt-4 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              aria-pressed={shemaKavana}
+              onClick={onToggleShemaKavana}
+              className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold shadow-sm transition-all ${
+                shemaKavana
+                  ? 'border-[#D4AF37]/60 bg-[#111424] text-[#F3D574] hover:bg-[#191D36]'
+                  : 'border-parchment-300 dark:border-white/15 bg-white dark:bg-[#1C1A17] text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
+              }`}
+            >
+              <Sparkles
+                className={`h-3.5 w-3.5 shrink-0 ${
+                  shemaKavana ? 'text-[#E5C158]' : 'text-brass-600 dark:text-[#E2B869]'
+                }`}
+              />
+              <span>Kabbalah Mode: {shemaKavana ? 'On' : 'Off'}</span>
+            </button>
+          </div>
+        )}
+
+        {/* Ashrei Visualize Mode toggle (mirrors Shema Kabbalah Mode) */}
+        {prayer.id === 'ashrei' && onToggleAshreiVisualize && (
+          <div className="no-print mt-4 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              aria-pressed={ashreiVisualize}
+              onClick={onToggleAshreiVisualize}
+              className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold shadow-sm transition-all duration-300 ${
+                ashreiVisualize
+                  ? 'border-brass-500/60 bg-brass-500/15 text-ink-900 dark:text-[#F6F2EA] hover:bg-brass-500/20'
+                  : 'border-parchment-300 dark:border-white/15 bg-white dark:bg-[#1C1A17] text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
+              }`}
+            >
+              <Network className="h-3.5 w-3.5 text-brass-600 dark:text-[#E2B869] shrink-0" />
+              <span>Visualize Mode: {ashreiVisualize ? 'On' : 'Off'}</span>
+            </button>
+
+            <button
+              type="button"
+              aria-pressed={ashreiKavanaHints}
+              onClick={() => setAshreiKavanaHints((v) => !v)}
+              className={`rounded-xl border px-3 py-2 text-xs font-medium transition-all duration-300 ${
+                ashreiVisualize
+                  ? 'opacity-100 scale-100'
+                  : 'opacity-0 scale-95 pointer-events-none'
+              } ${
+                ashreiKavanaHints
+                  ? 'border-brass-500/40 bg-brass-500/10 text-brass-600 dark:text-[#E2B869]'
+                  : 'border-parchment-300 dark:border-white/15 bg-white dark:bg-[#1C1A17] text-ink-500 dark:text-white/55'
+              }`}
+              tabIndex={ashreiVisualize ? 0 : -1}
+            >
+              Kavana Hints: {ashreiKavanaHints ? 'On' : 'Off'}
+            </button>
+          </div>
+        )}
+
         {/* Helpful tap-to-peek hint when user hides translit or English */}
         {isPeekHelpful && settings.showHebrew && (
-          <div className="no-print mt-4 inline-flex items-center gap-1.5 text-xs text-ink-500 dark:text-white/55 bg-parchment-100 dark:bg-white/5 px-3 py-1.5 rounded-lg">
-            <Info className="h-3.5 w-3.5 text-brass-600 dark:text-[#E2B869] shrink-0" />
+          <div
+            className={`no-print mt-4 inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg transition-colors duration-700 ease-in-out ${
+              isCosmic
+                ? 'text-[#B8B3CC] bg-[#15182B]/75'
+                : 'text-ink-500 dark:text-white/55 bg-parchment-100 dark:bg-white/5'
+            }`}
+          >
+            <Info
+              className={`h-3.5 w-3.5 shrink-0 transition-colors duration-700 ease-in-out ${
+                isCosmic ? 'text-[#E5C158]' : 'text-brass-600 dark:text-[#E2B869]'
+              }`}
+            />
             <span>Tip: Tap any Hebrew word to peek at its pronunciation and meaning.</span>
           </div>
         )}
       </div>
+
+      {/* Smooth Inline Ashrei Visualize Intro */}
+      {prayer.id === 'ashrei' && (
+        <AshreiVisualizeIntro
+          open={isAshreiVisual}
+          showNikud={settings.showNikud}
+          hebrewFontClass={fontClass}
+          onOpenSources={setAshreiSourceModal}
+          onJumpToFocus={() => jumpToElement('ashrei-v16')}
+        />
+      )}
 
       {/* Seasonal / Holiday & Quick-Jump Bar */}
       <AmidahOptionsBar
@@ -177,7 +399,11 @@ export function PrayerReader({
             <a
               key={sec.id}
               href={`#sec-${sec.id}`}
-              className="shrink-0 rounded-full border border-parchment-200 dark:border-white/10 bg-white/80 dark:bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-ink-700 dark:text-white/75 hover:border-brass-500/50 hover:text-brass-600 dark:hover:text-[#E2B869] transition-colors"
+              className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors duration-700 ease-in-out ${
+                isCosmic
+                  ? 'border-[#D4AF37]/25 bg-[#15182B]/75 text-[#E6E1D6] hover:border-[#E5C158]/60 hover:text-[#F3D574]'
+                  : 'border-parchment-200 dark:border-white/10 bg-white/80 dark:bg-white/[0.04] text-ink-700 dark:text-white/75 hover:border-brass-500/50 hover:text-brass-600 dark:hover:text-[#E2B869]'
+              }`}
             >
               {sec.shortLabel ?? sec.titleEn}
             </a>
@@ -195,6 +421,10 @@ export function PrayerReader({
                 settings.specialDay,
               ),
             );
+            const showShemaKavanaCard =
+              prayer.id === 'shema' &&
+              section.id === 'shema-declaration' &&
+              shemaKavana;
 
             return (
               <section
@@ -208,12 +438,16 @@ export function PrayerReader({
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <h2
                       id={`heading-${section.id}`}
-                      className="text-xs font-bold uppercase tracking-[0.14em] text-brass-600 dark:text-[#E2B869]"
+                      className={`text-xs font-bold uppercase tracking-[0.14em] transition-colors duration-700 ease-in-out ${
+                        isCosmic ? 'text-[#E5C158]' : 'text-brass-600 dark:text-[#E2B869]'
+                      }`}
                     >
                       {section.titleEn}
                     </h2>
                     <span
-                      className={`hebrew-text ${fontClass} text-lg text-ink-700 dark:text-white/75 leading-relaxed`}
+                      className={`hebrew-text ${fontClass} text-lg leading-relaxed transition-colors duration-700 ease-in-out ${
+                        isCosmic ? 'text-[#D6D1E6]' : 'text-ink-700 dark:text-white/75'
+                      }`}
                       lang="he"
                     >
                       {formatHebrew(section.titleHe, settings.showNikud)}
@@ -221,64 +455,166 @@ export function PrayerReader({
                   </div>
                 </div>
 
+                {prayer.id === 'ashrei' && section.id === 'ashrei-psalm-145' && (
+                  <AshreiAlphabetRibbon
+                    open={isAshreiVisual}
+                    onJumpToId={jumpToElement}
+                    onOpenSources={setAshreiSourceModal}
+                  />
+                )}
+
+                {showShemaKavanaCard && (
+                  <div className="no-print">
+                    <ShemaKavana
+                      showNikud={settings.showNikud}
+                      hebrewFontClass={fontClass}
+                      fullScreenCosmic={isCosmic}
+                      animationsOn={shemaAnimationsOn}
+                      onToggleAnimations={onToggleShemaAnimations}
+                    />
+                  </div>
+                )}
+
                 {/* Segments */}
-                <div className="divide-y divide-parchment-200/80 dark:divide-white/10">
+                <div
+                  className={`divide-y transition-colors duration-700 ease-in-out ${
+                    isCosmic ? 'divide-[#232742]/70' : 'divide-parchment-200/80 dark:divide-white/10'
+                  } ${showShemaKavanaCard ? 'hidden print:block' : ''}`}
+                >
                   {visibleSegments.map((segment) => {
                     const fullTranslit =
                       segment.tr ?? segment.words.map((w) => w.tr).join(' ');
+                    const ashreiVerse =
+                      prayer.id === 'ashrei' ? ASHREI_VERSE_MAP.get(segment.id) : undefined;
+                    const isAshreiFocusPe = ashreiVerse?.verseNum === 16;
+                    const isAshreiNameVerse =
+                      prayer.id === 'ashrei' && segment.id === 'ashrei-intro-2';
+                    const showHintRow =
+                      isAshreiVisual &&
+                      Boolean(ashreiVerse) &&
+                      (ashreiKavanaHints || isAshreiFocusPe);
 
                     return (
-                      <article
-                        key={segment.id}
-                        className={`print-segment py-5 first:pt-2 ${
-                          segment.badge
-                            ? 'my-2 rounded-xl border border-brass-500/30 bg-brass-500/[0.04] px-4 -mx-4'
-                            : ''
-                        }`}
-                      >
-                        {/* Seasonal / Holiday Insert Badge */}
-                        {segment.badge && (
-                          <div className="mb-2.5 inline-flex items-center gap-1.5 rounded-full bg-brass-500/15 border border-brass-500/30 px-2.5 py-0.5 text-[11px] font-semibold text-brass-600 dark:text-[#E5C17B]">
-                            {segment.badge}
-                          </div>
+                      <div key={segment.id}>
+                        {prayer.id === 'ashrei' && ashreiVerse?.verseNum === 14 && (
+                          <AshreiNunBridge
+                            open={isAshreiVisual}
+                            showNikud={settings.showNikud}
+                            hebrewFontClass={fontClass}
+                          />
                         )}
 
+                        <article
+                          id={ashreiVerse ? `ashrei-v${ashreiVerse.verseNum}` : undefined}
+                          className={`print-segment py-5 first:pt-2 scroll-mt-40 transition-all duration-500 ease-in-out ${
+                            segment.badge
+                              ? 'my-2 rounded-xl border border-brass-500/30 bg-brass-500/[0.04] px-4 -mx-4'
+                              : isAshreiVisual && isAshreiFocusPe
+                                ? 'my-2 rounded-xl border border-brass-500/45 bg-brass-500/[0.07] dark:bg-brass-500/15 px-3 -mx-3 sm:px-4 sm:-mx-4'
+                                : ''
+                          }`}
+                        >
+                          {/* Seasonal / Holiday Insert Badge */}
+                          {segment.badge && (
+                            <div className="mb-2.5 inline-flex items-center gap-1.5 rounded-full bg-brass-500/15 border border-brass-500/30 px-2.5 py-0.5 text-[11px] font-semibold text-brass-600 dark:text-[#E5C17B]">
+                              {segment.badge}
+                            </div>
+                          )}
+
+                          {/* Ashrei Visualize contextual badges */}
+                          {isAshreiFocusPe && (
+                            <div
+                              className={`no-print grid transition-[grid-template-rows,opacity] duration-500 ease-in-out ${
+                                isAshreiVisual
+                                  ? 'grid-rows-[1fr] opacity-100'
+                                  : 'grid-rows-[0fr] opacity-0'
+                              }`}
+                            >
+                              <div className="overflow-hidden min-h-0">
+                                <div className="mb-2.5 inline-flex items-center gap-1.5 rounded-full bg-brass-500 text-white dark:text-[#141311] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider">
+                                  Pause &amp; Focus Here · Repeat if missed
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {isAshreiNameVerse && (
+                            <div
+                              className={`no-print grid transition-[grid-template-rows,opacity] duration-500 ease-in-out ${
+                                isAshreiVisual
+                                  ? 'grid-rows-[1fr] opacity-100'
+                                  : 'grid-rows-[0fr] opacity-0'
+                              }`}
+                            >
+                              <div className="overflow-hidden min-h-0">
+                                <div className="mb-2 inline-flex items-center rounded-full bg-brass-500/15 text-brass-600 dark:text-[#E2B869] px-2.5 py-0.5 text-[10px] font-semibold">
+                                  Where the name “Ashrei” comes from
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="flex items-start gap-3">
+                            <div className="min-w-0 flex-1">
                     {settings.displayMode === 'sentence' ? (
                       /* === FULL SENTENCE INTERLINEAR MODE === */
                       <div className="space-y-2.5">
                         {settings.showHebrew && (
                           <p
-                            className={`hebrew-text ${fontClass} ${heSize} text-right text-ink-900 dark:text-[#F6F2EA]`}
+                            className={`hebrew-text ${fontClass} ${heSize} text-right transition-colors duration-700 ease-in-out ${
+                              isCosmic ? 'text-[#FAF6EE]' : 'text-ink-900 dark:text-[#F6F2EA]'
+                            }`}
                             lang="he"
                           >
-                            {segment.words.map((word, idx) => (
-                              <span key={`${segment.id}-w-${idx}`}>
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedWord(word)}
-                                  className="inline cursor-pointer appearance-none bg-transparent p-0 m-0 border-0 font-inherit text-inherit focus:outline-none"
-                                >
-                                  {formatHebrew(word.he, settings.showNikud)}
-                                </button>
-                                {idx < segment.words.length - 1 ? ' ' : ''}
-                              </span>
-                            ))}
+                            {segment.words.map((word, idx) => {
+                              const isLeadWord =
+                                isAshreiVisual &&
+                                ashreiVerse !== undefined &&
+                                ((ashreiVerse.verseNum === 1 && idx === 2) ||
+                                  (ashreiVerse.verseNum > 1 && idx === 0));
+                              return (
+                                <span key={`${segment.id}-w-${idx}`}>
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedWord(word)}
+                                    className={`inline cursor-pointer appearance-none bg-transparent p-0 m-0 border-0 font-inherit focus:outline-none transition-colors duration-500 ease-in-out ${
+                                      isLeadWord
+                                        ? 'text-brass-600 dark:text-[#E2B869] font-semibold'
+                                        : 'text-inherit'
+                                    }`}
+                                  >
+                                    {formatHebrew(word.he, settings.showNikud)}
+                                  </button>
+                                  {idx < segment.words.length - 1 ? ' ' : ''}
+                                </span>
+                              );
+                            })}
                           </p>
                         )}
 
                         {settings.showTranslit && (
                           <p
-                            className={`ltr-text font-translit ${trSize} font-normal tracking-[0.01em] text-brass-600 dark:text-[#E2B869]`}
+                            className={`ltr-text font-translit ${trSize} font-normal tracking-[0.01em] transition-colors duration-700 ease-in-out ${
+                              isCosmic ? 'text-[#E5C158]' : 'text-brass-600 dark:text-[#E2B869]'
+                            }`}
                           >
                             {fullTranslit}
                           </p>
                         )}
 
                         {settings.showEnglish && (
-                          <p className={`ltr-text ${enSize} text-ink-700 dark:text-white/80`}>
+                          <p
+                            className={`ltr-text ${enSize} transition-colors duration-700 ease-in-out ${
+                              isCosmic ? 'text-[#D6D1E6]' : 'text-ink-700 dark:text-white/80'
+                            }`}
+                          >
                             {segment.en}
                             {segment.sourceRef && (
-                              <span className="ml-2 text-xs text-ink-500 dark:text-white/45 whitespace-nowrap">
+                              <span
+                                className={`ml-2 text-xs whitespace-nowrap transition-colors duration-700 ease-in-out ${
+                                  isCosmic ? 'text-[#8D88A3]' : 'text-ink-500 dark:text-white/45'
+                                }`}
+                              >
                                 ({segment.sourceRef})
                               </span>
                             )}
@@ -289,54 +625,136 @@ export function PrayerReader({
                       /* === VOCAB (WORD-BY-WORD) INTERLINEAR MODE === */
                       <div className="space-y-3">
                         <div className="flex flex-wrap gap-x-2.5 gap-y-3.5" dir="rtl">
-                          {segment.words.map((word, idx) => (
-                            <button
-                              type="button"
-                              key={`${segment.id}-vw-${idx}`}
-                              onClick={() => setSelectedWord(word)}
-                              className="cursor-pointer flex flex-col items-center text-center rounded-xl border border-parchment-200/90 dark:border-white/10 bg-white/80 dark:bg-white/[0.04] px-3 py-2 min-w-[4.25rem] shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
-                            >
-                              {settings.showHebrew && (
-                                <span
-                                  className={`hebrew-text ${fontClass} ${vocabHeSize} text-ink-900 dark:text-[#F6F2EA]`}
-                                  lang="he"
-                                >
-                                  {formatHebrew(word.he, settings.showNikud)}
-                                </span>
-                              )}
+                          {segment.words.map((word, idx) => {
+                            const isLeadWord =
+                              isAshreiVisual &&
+                              ashreiVerse !== undefined &&
+                              ((ashreiVerse.verseNum === 1 && idx === 2) ||
+                                (ashreiVerse.verseNum > 1 && idx === 0));
+                            return (
+                              <button
+                                type="button"
+                                key={`${segment.id}-vw-${idx}`}
+                                onClick={() => setSelectedWord(word)}
+                                className={`cursor-pointer flex flex-col items-center text-center rounded-xl border px-3 py-2 min-w-[4.25rem] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors duration-500 ease-in-out ${
+                                  isCosmic
+                                    ? 'border-[#2E3459]/70 bg-[#15182B]/75'
+                                    : isLeadWord
+                                      ? 'border-brass-500/55 bg-brass-500/10'
+                                      : 'border-parchment-200/90 dark:border-white/10 bg-white/80 dark:bg-white/[0.04]'
+                                }`}
+                              >
+                                {settings.showHebrew && (
+                                  <span
+                                    className={`hebrew-text ${fontClass} ${vocabHeSize} transition-colors duration-500 ease-in-out ${
+                                      isCosmic
+                                        ? 'text-[#FAF6EE]'
+                                        : isLeadWord
+                                          ? 'text-brass-600 dark:text-[#E2B869]'
+                                          : 'text-ink-900 dark:text-[#F6F2EA]'
+                                    }`}
+                                    lang="he"
+                                  >
+                                    {formatHebrew(word.he, settings.showNikud)}
+                                  </span>
+                                )}
 
-                              {settings.showTranslit && (
-                                <span
-                                  className={`ltr-text font-translit ${vocabTrSize} font-normal tracking-[0.01em] text-brass-600 dark:text-[#E2B869] mt-0.5`}
-                                  dir="ltr"
-                                >
-                                  {word.tr}
-                                </span>
-                              )}
+                                {settings.showTranslit && (
+                                  <span
+                                    className={`ltr-text font-translit ${vocabTrSize} font-normal tracking-[0.01em] mt-0.5 transition-colors duration-700 ease-in-out ${
+                                      isCosmic ? 'text-[#E5C158]' : 'text-brass-600 dark:text-[#E2B869]'
+                                    }`}
+                                    dir="ltr"
+                                  >
+                                    {word.tr}
+                                  </span>
+                                )}
 
-                              {settings.showEnglish && (
-                                <span
-                                  className={`ltr-text ${vocabEnSize} text-ink-500 dark:text-white/65 mt-0.5 max-w-[10rem]`}
-                                  dir="ltr"
-                                >
-                                  {word.en}
-                                </span>
-                              )}
-                            </button>
-                          ))}
+                                {settings.showEnglish && (
+                                  <span
+                                    className={`ltr-text ${vocabEnSize} mt-0.5 max-w-[10rem] transition-colors duration-700 ease-in-out ${
+                                      isCosmic ? 'text-[#B8B3CC]' : 'text-ink-500 dark:text-white/65'
+                                    }`}
+                                    dir="ltr"
+                                  >
+                                    {word.en}
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
                         </div>
 
                         {settings.showEnglish && (
-                          <p className={`ltr-text ${enSize} text-ink-600 dark:text-white/65 italic`}>
+                          <p
+                            className={`ltr-text ${enSize} italic transition-colors duration-700 ease-in-out ${
+                              isCosmic ? 'text-[#B8B3CC]' : 'text-ink-600 dark:text-white/65'
+                            }`}
+                          >
                             {segment.en}
                             {segment.sourceRef ? ` (${segment.sourceRef})` : ''}
                           </p>
                         )}
                       </div>
                     )}
-                  </article>
-                );
-              })}
+
+                            {/* Smooth 1-line kavana hint for Ashrei Visualize Mode */}
+                            {ashreiVerse && (
+                              <div
+                                aria-hidden={!showHintRow}
+                                className={`no-print grid transition-[grid-template-rows,opacity] duration-500 ease-in-out ${
+                                  showHintRow
+                                    ? 'grid-rows-[1fr] opacity-100'
+                                    : 'grid-rows-[0fr] opacity-0'
+                                }`}
+                              >
+                                <div className="overflow-hidden min-h-0">
+                                  <p
+                                    className={`pt-2.5 text-xs sm:text-[13px] leading-relaxed ${
+                                      isAshreiFocusPe
+                                        ? 'font-semibold text-ink-900 dark:text-[#F1ECE2]'
+                                        : 'text-ink-500 dark:text-white/55 italic'
+                                    }`}
+                                  >
+                                    {isAshreiFocusPe
+                                      ? 'Kavana: Pause 2 seconds — “God personally opens His hand and provides for every living thing, including me.”'
+                                      : ashreiVerse.kavana}
+                                  </p>
+                                </div>
+                              </div>
+                            )}
+                            </div>
+
+                            {/* Smooth acrostic letter badge on the right */}
+                            {ashreiVerse && (
+                              <div
+                                aria-hidden={!isAshreiVisual}
+                                className={`no-print shrink-0 flex flex-col items-center pt-1 transition-all duration-500 ease-in-out overflow-hidden ${
+                                  isAshreiVisual
+                                    ? 'w-10 opacity-100'
+                                    : 'w-0 -ml-3 opacity-0 pointer-events-none'
+                                }`}
+                              >
+                                <span
+                                  aria-label={`Letter ${ashreiVerse.letterName}, verse ${ashreiVerse.verseNum}`}
+                                  className={`hebrew-text ${fontClass} h-9 w-9 rounded-xl flex items-center justify-center text-xl font-bold ${
+                                    isAshreiFocusPe
+                                      ? 'bg-brass-500 text-white dark:text-[#141311] shadow-sm'
+                                      : 'bg-parchment-100 dark:bg-white/10 text-brass-600 dark:text-[#E2B869]'
+                                  }`}
+                                >
+                                  {ashreiVerse.letter}
+                                </span>
+                                <span className="text-[9px] text-ink-400 dark:text-white/40 mt-1">
+                                  v.{ashreiVerse.verseNum}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        </article>
+                      </div>
+                    );
+                  })}
             </div>
           </section>
             );
@@ -360,6 +778,7 @@ export function PrayerReader({
         ]}
         emptyMessage={prayer.sources ? 'Not yet sourced.' : 'See attribution note below.'}
         fallbackAttribution={!prayer.sources ? prayer.attribution : undefined}
+        isCosmic={isCosmic}
       />
 
       {/* Word Info Popover */}
@@ -404,6 +823,10 @@ export function PrayerReader({
           </div>
         </div>
       )}
+      <AshreiSourcesModal
+        sourceKey={ashreiSourceModal}
+        onClose={() => setAshreiSourceModal(null)}
+      />
     </main>
   );
 }

@@ -2,13 +2,14 @@ import { Sparkles, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlefBetPage } from './components/AlefBetPage';
 import { AmidahGame } from './components/AmidahGame';
+import { AmidahOrderGame } from './components/AmidahOrderGame';
 import { ExportDataPage } from './components/ExportDataPage';
 import { FlashcardSession } from './components/FlashcardSession';
 import Hitbodedut from './components/Hitbodedut';
 import { PrayerReader } from './components/PrayerReader';
 import { SettingsPage } from './components/SettingsPage';
 import { ShareStoryModal, type ShareMilestone } from './components/ShareStoryModal';
-import ShemaKavana from './components/ShemaKavana';
+import { ShemaCosmicBackdrop } from './components/ShemaKavana';
 import { TopBar, type AmidahViewMode, type AppView } from './components/TopBar';
 import { getPrayer } from './data/prayers';
 import { useLocalStorage } from './hooks/useLocalStorage';
@@ -37,6 +38,8 @@ interface ParsedLocation {
   section?: string;
   isShareRef: boolean;
   hashSection?: string;
+  shemaKavana?: boolean;
+  ashreiVisualize?: boolean;
 }
 
 function parseLocation(pathname: string, search = '', hash = ''): ParsedLocation {
@@ -54,7 +57,12 @@ function parseLocation(pathname: string, search = '', hash = ''): ParsedLocation
   ) {
     return { view: 'alef-bet', isShareRef };
   }
-  if (clean === '/kabbalah/shema') return { view: 'shema-kavana', isShareRef };
+  if (clean === '/kabbalah/shema') {
+    return { view: 'pray', prayer: 'shema', isShareRef, shemaKavana: true };
+  }
+  if (clean === '/kabbalah/ashrei' || clean === '/visualize/ashrei') {
+    return { view: 'pray', prayer: 'ashrei', isShareRef, ashreiVisualize: true };
+  }
   if (clean === '/kabbalah/hitbodedut') return { view: 'hitbodedut', isShareRef };
   if (
     clean === '/game/amidah' ||
@@ -63,6 +71,15 @@ function parseLocation(pathname: string, search = '', hash = ''): ParsedLocation
     clean === '/game/memorize-amida'
   ) {
     return { view: 'game-amidah', isShareRef };
+  }
+  if (
+    clean === '/game/amidah-order' ||
+    clean === '/game/amidah-match' ||
+    clean === '/game/amidah-endings' ||
+    clean === '/game/amidah-structure' ||
+    clean === '/game/chatimot'
+  ) {
+    return { view: 'game-amidah-order', isShareRef };
   }
   if (clean === '/settings') return { view: 'settings', isShareRef };
   if (clean === '/export-data' || clean === '/save-data') {
@@ -82,9 +99,9 @@ function parseLocation(pathname: string, search = '', hash = ''): ParsedLocation
 
 function buildPath(view: AppView, prayer: PrayerId): string {
   if (view === 'alef-bet') return '/alef-bet';
-  if (view === 'shema-kavana') return '/kabbalah/shema';
   if (view === 'hitbodedut') return '/kabbalah/hitbodedut';
   if (view === 'game-amidah') return '/game/amidah';
+  if (view === 'game-amidah-order') return '/game/amidah-order';
   if (view === 'settings') return '/settings';
   if (view === 'export-data') return '/export-data';
   if (view === 'study') return `/study/${prayer}`;
@@ -107,6 +124,16 @@ export default function App() {
     DEFAULT_SETTINGS,
   );
   const [activeView, setActiveView] = useState<AppView>(() => initialRoute.view);
+  const [shemaKavana, setShemaKavana] = useLocalStorage<boolean>(
+    'siddur-learner-shema-kavana-v1',
+    false,
+  );
+  const [ashreiVisualize, setAshreiVisualize] = useLocalStorage<boolean>(
+    'siddur-learner-ashrei-visualize-v1',
+    false,
+  );
+  const [shemaScrolledPast, setShemaScrolledPast] = useState(false);
+  const [shemaAnimationsOn, setShemaAnimationsOn] = useState(true);
   const [amidahViewMode, setAmidahViewMode] = useState<AmidahViewMode>('map');
   const [studySectionId, setStudySectionId] = useState<string | undefined>(
     () => initialRoute.section,
@@ -158,6 +185,12 @@ export default function App() {
     if (initialRoute.prayer && initialRoute.prayer !== settings.prayer) {
       setSettings((prev) => ({ ...prev, prayer: initialRoute.prayer! }));
     }
+    if (initialRoute.shemaKavana) {
+      setShemaKavana(true);
+    }
+    if (initialRoute.ashreiVisualize) {
+      setAshreiVisualize(true);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -198,12 +231,12 @@ export default function App() {
     const title =
       activeView === 'alef-bet'
         ? 'Learn the Hebrew Alphabet — Easy Siddur'
-        : activeView === 'shema-kavana'
-        ? 'Shema Declaration (Kabbalah) — Easy Siddur'
         : activeView === 'hitbodedut'
           ? 'Hitbodedut: Personal Prayer (Kabbalah) — Easy Siddur'
           : activeView === 'game-amidah'
             ? 'Game - Amidah — Easy Siddur'
+            : activeView === 'game-amidah-order'
+              ? 'Game - Amidah Order — Easy Siddur'
             : activeView === 'settings'
               ? 'Settings — Easy Siddur'
               : activeView === 'export-data'
@@ -216,12 +249,12 @@ export default function App() {
     const desc =
       activeView === 'alef-bet'
         ? 'Interactive guide to the 22 Hebrew letters, final forms, hard vs. soft letters, and nikkudot vowels (Edot HaMizrach).'
-        : activeView === 'shema-kavana'
-        ? 'Guided Shema Yisrael kavana with posture, 3D Echad map, and Baruch Shem meditation.'
         : activeView === 'hitbodedut'
           ? 'Guided Hitbodedut (personal prayer in your own words) with a quiet timer, prompts, and Shema Koleinu tips.'
           : activeView === 'game-amidah'
             ? 'Track your word mastery across every piece of the Weekday Amidah and jump directly into study.'
+            : activeView === 'game-amidah-order'
+              ? 'Quickly sort and order all 19 blessings of the Weekday Amidah across Praise, Requests, and Thanks.'
             : activeView === 'settings'
               ? 'Customize text layers, Hebrew font, transliteration style, text size, and appearance.'
               : activeView === 'export-data'
@@ -310,10 +343,16 @@ export default function App() {
       if (parsed.prayer) {
         setSettings((prev) => ({ ...prev, prayer: parsed.prayer! }));
       }
+      if (parsed.shemaKavana) {
+        setShemaKavana(true);
+      }
+      if (parsed.ashreiVisualize) {
+        setAshreiVisualize(true);
+      }
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [setSettings]);
+  }, [setSettings, setShemaKavana, setAshreiVisualize]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', settings.darkMode);
@@ -366,12 +405,6 @@ export default function App() {
     });
   };
 
-  const handleContinueToVeahavta = () => {
-    updateSettings({ prayer: 'shema' });
-    setScrollTargetSection('veahavta');
-    setActiveView('pray');
-  };
-
   const handleStudyAmidahSection = (sectionId: string) => {
     updateSettings({ prayer: 'amidah' });
     setStudySectionId(sectionId);
@@ -400,19 +433,37 @@ export default function App() {
     if (activeView === 'game-amidah') {
       return 'Welcome to Easy Siddur — pick any Amidah blessing below to start learning Hebrew words & meaning. No account required.';
     }
+    if (activeView === 'game-amidah-order') {
+      return 'Welcome to Easy Siddur — swap the blessings around to learn the order of all 19 Weekday Amidah blessings. No account required.';
+    }
     return `Welcome to Easy Siddur — explore ${activePrayer.titleEn} with Hebrew, transliteration, and English. No account required.`;
   }, [showShareWelcome, activeView, studySectionId, activePrayer]);
 
-  const isKavana = activeView === 'shema-kavana' || activeView === 'hitbodedut';
+  const isKavana = activeView === 'hitbodedut';
+  const isShemaPage = activeView === 'pray' && settings.prayer === 'shema';
+  const isShemaCosmic = isShemaPage && shemaKavana && !shemaScrolledPast;
+
+  useEffect(() => {
+    if (!isShemaPage || !shemaKavana) {
+      setShemaScrolledPast(false);
+    }
+  }, [isShemaPage, shemaKavana]);
 
   return (
     <div
       className={
         activeView === 'study'
           ? 'h-[100dvh] overflow-hidden flex flex-col'
-          : 'min-h-screen flex flex-col'
+          : 'min-h-screen flex flex-col relative'
       }
     >
+      {isShemaPage && (
+        <ShemaCosmicBackdrop
+          active={isShemaCosmic}
+          animationsOn={shemaAnimationsOn}
+        />
+      )}
+
       <div
         className={`no-print z-30 ${
           isKavana ? 'absolute top-0 left-0 right-0' : 'sticky top-0'
@@ -422,24 +473,36 @@ export default function App() {
           settings={settings}
           activeView={activeView}
           amidahViewMode={amidahViewMode}
+          isShemaCosmic={isShemaCosmic}
           onChangeAmidahViewMode={setAmidahViewMode}
           onChangeView={(nextView) => {
             if (nextView !== 'pray') setScrollTargetSection(null);
             setActiveView(nextView);
           }}
-          onChangePrayer={(prayer) => {
+          onSelectPrayer={(prayer) => {
             setStudySectionId(undefined);
             setScrollTargetSection(null);
             updateSettings({ prayer });
+            setActiveView('pray');
           }}
         />
       </div>
 
       {welcomeBannerText && !isKavana && (
-        <div className="no-print shrink-0 border-b border-brass-500/25 bg-brass-500/10 dark:bg-[#231E15] px-4 py-2">
-          <div className="mx-auto max-w-4xl flex items-center justify-between gap-3 text-xs text-ink-800 dark:text-[#F1ECE2]">
+        <div
+          className={`no-print relative z-10 shrink-0 border-b px-4 py-2 transition-colors duration-700 ease-in-out ${
+            isShemaCosmic
+              ? 'border-[#D4AF37]/25 bg-[#15182B]/80 text-[#F1ECE2]'
+              : 'border-brass-500/25 bg-brass-500/10 dark:bg-[#231E15] text-ink-800 dark:text-[#F1ECE2]'
+          }`}
+        >
+          <div className="mx-auto max-w-4xl flex items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2 min-w-0">
-              <Sparkles className="h-3.5 w-3.5 text-brass-600 dark:text-[#E2B869] shrink-0" />
+              <Sparkles
+                className={`h-3.5 w-3.5 shrink-0 ${
+                  isShemaCosmic ? 'text-[#E5C158]' : 'text-brass-600 dark:text-[#E2B869]'
+                }`}
+              />
               <span className="leading-snug">{welcomeBannerText}</span>
             </div>
             <button
@@ -463,16 +526,24 @@ export default function App() {
           onClearScrollTarget={() => setScrollTargetSection(null)}
           onChangeSeason={(season) => updateSettings({ season })}
           onChangeSpecialDay={(specialDay) => updateSettings({ specialDay })}
+          onOpenStudy={() => {
+            setStudySectionId(undefined);
+            setActiveView('study');
+          }}
+          onOpenAmidahOrder={() => setActiveView('game-amidah-order')}
+          shemaKavana={shemaKavana}
+          onToggleShemaKavana={() => setShemaKavana((prev) => !prev)}
+          isShemaCosmic={isShemaCosmic}
+          shemaAnimationsOn={shemaAnimationsOn}
+          onToggleShemaAnimations={() => setShemaAnimationsOn((prev) => !prev)}
+          onShemaScrollPastChange={setShemaScrolledPast}
+          ashreiVisualize={ashreiVisualize}
+          onToggleAshreiVisualize={() => setAshreiVisualize((prev) => !prev)}
         />
       ) : activeView === 'alef-bet' ? (
         <AlefBetPage
           settings={settings}
           onGoToPray={() => setActiveView('pray')}
-        />
-      ) : activeView === 'shema-kavana' ? (
-        <ShemaKavana
-          nusach={settings.nusach}
-          onContinueToVeahavta={handleContinueToVeahavta}
         />
       ) : activeView === 'hitbodedut' ? (
         <Hitbodedut />
@@ -488,6 +559,12 @@ export default function App() {
           onStudySection={handleStudyAmidahSection}
           onReadSection={handleReadAmidahSection}
           onShareMilestone={setShareMilestone}
+        />
+      ) : activeView === 'game-amidah-order' ? (
+        <AmidahOrderGame
+          prayer={amidahPrayer}
+          settings={settings}
+          onReadSection={handleReadAmidahSection}
         />
       ) : activeView === 'settings' ? (
         <SettingsPage
@@ -525,6 +602,11 @@ export default function App() {
           progressMap={flashcardProgress}
           initialSectionId={studySectionId}
           streakDays={streakSummary.currentStreak}
+          onChangePrayer={(prayer) => {
+            setStudySectionId(undefined);
+            setScrollTargetSection(null);
+            updateSettings({ prayer });
+          }}
           onChangeSection={(nextId) =>
             setStudySectionId(
               nextId === getDefaultStudyFilter(activePrayer) ? undefined : nextId,
