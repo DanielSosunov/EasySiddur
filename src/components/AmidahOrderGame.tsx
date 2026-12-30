@@ -16,6 +16,7 @@ interface AmidahOrderGameProps {
   prayer: Prayer;
   settings: ReaderSettings;
   onReadSection?: (sectionId: string, specialDay?: SpecialDay) => void;
+  embedded?: boolean;
 }
 
 const FONT_CLASS: Record<HebrewFont, string> = {
@@ -61,7 +62,11 @@ const GROUP_THEME: Record<
 
 type SlotMark = 'exact' | 'group' | 'wrong';
 
-export function AmidahOrderGame({ prayer, settings }: AmidahOrderGameProps) {
+export function AmidahOrderGame({
+  prayer,
+  settings,
+  embedded = false,
+}: AmidahOrderGameProps) {
   const cards = useMemo(
     () => buildAmidahOrderCards(prayer, settings.season),
     [prayer, settings.season],
@@ -313,8 +318,16 @@ export function AmidahOrderGame({ prayer, settings }: AmidahOrderGameProps) {
     );
   };
 
+  const Wrapper = embedded ? 'div' : 'main';
+
   return (
-    <main className="w-full min-w-0 mx-auto max-w-4xl px-3 sm:px-4 py-3 sm:py-4 pb-14 space-y-3">
+    <Wrapper
+      className={
+        embedded
+          ? 'w-full min-w-0 mx-auto max-w-4xl py-2 sm:py-3 space-y-3'
+          : 'w-full min-w-0 mx-auto max-w-4xl px-3 sm:px-4 py-3 sm:py-4 pb-14 space-y-3'
+      }
+    >
       {/* Header */}
       <div className="flex items-center justify-between gap-2 px-0.5">
         <div className="min-w-0">
@@ -344,7 +357,11 @@ export function AmidahOrderGame({ prayer, settings }: AmidahOrderGameProps) {
 
       {/* Sticky Top Action Bar (never covers any card below) */}
       {!isWon && (
-        <div className="sticky top-[62px] z-20 rounded-xl border border-parchment-200 dark:border-white/15 bg-white/95 dark:bg-[#1C1A17]/95 backdrop-blur-md px-3.5 py-2 shadow-sm flex items-center justify-between gap-3">
+        <div
+          className={`sticky ${
+            embedded ? 'top-[58px]' : 'top-[62px]'
+          } z-20 rounded-xl border border-parchment-200 dark:border-white/15 bg-white/95 dark:bg-[#1C1A17]/95 backdrop-blur-md px-3.5 py-2 shadow-sm flex items-center justify-between gap-3`}
+        >
           <div className="min-w-0 text-xs text-ink-600 dark:text-white/75 truncate">
             {selectedCard ? (
               <span>
@@ -421,6 +438,6 @@ export function AmidahOrderGame({ prayer, settings }: AmidahOrderGameProps) {
         {renderGroupSection(middleGroup, 'lg:col-start-2 lg:row-start-1 lg:row-span-2')}
         {renderGroupSection(lastGroup, 'lg:col-start-1 lg:row-start-2')}
       </div>
-    </main>
+    </Wrapper>
   );
 }

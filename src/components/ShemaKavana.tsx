@@ -42,9 +42,11 @@ interface ShemaKavanaProps {
 function CosmicSkyLayers({ animationsOn }: { animationsOn: boolean }) {
   return (
     <>
-      {/* 1. Drifting Night-Sky Starfield */}
+      {/* 1. Drifting Night-Sky Starfield (oversized so drift never exposes edges) */}
       <div
-        className={`absolute inset-0 opacity-40 ${animationsOn ? 'animate-aurora-1' : ''}`}
+        className={`absolute -inset-12 opacity-40 transform-gpu ${
+          animationsOn ? 'animate-starfield will-change-transform' : ''
+        }`}
         style={{
           backgroundImage:
             'radial-gradient(1px 1px at 20px 30px, #F3D574, transparent), radial-gradient(1px 1px at 80px 120px, #FAF6EE, transparent), radial-gradient(1.5px 1.5px at 150px 70px, #A5B4FC, transparent), radial-gradient(1px 1px at 220px 160px, #F3D574, transparent)',
@@ -54,8 +56,8 @@ function CosmicSkyLayers({ animationsOn }: { animationsOn: boolean }) {
 
       {/* Cosmic Aurora Blobs */}
       <div
-        className={`absolute -top-20 -left-20 w-[440px] h-[440px] rounded-full blur-2xl ${
-          animationsOn ? 'animate-aurora-1' : 'opacity-45'
+        className={`absolute -top-20 -left-20 w-[440px] h-[440px] rounded-full blur-2xl transform-gpu ${
+          animationsOn ? 'animate-aurora-1 will-change-[transform,opacity]' : 'opacity-45'
         }`}
         style={{
           background:
@@ -63,8 +65,8 @@ function CosmicSkyLayers({ animationsOn }: { animationsOn: boolean }) {
         }}
       />
       <div
-        className={`absolute top-1/3 -right-20 w-[420px] h-[420px] rounded-full blur-2xl ${
-          animationsOn ? 'animate-aurora-2' : 'opacity-35'
+        className={`absolute top-1/3 -right-20 w-[420px] h-[420px] rounded-full blur-2xl transform-gpu ${
+          animationsOn ? 'animate-aurora-2 will-change-[transform,opacity]' : 'opacity-35'
         }`}
         style={{
           background:
@@ -75,21 +77,21 @@ function CosmicSkyLayers({ animationsOn }: { animationsOn: boolean }) {
       {/* Twinkling Starlight */}
       {animationsOn && (
         <>
-          <div className="absolute top-[12%] left-[16%] w-1.5 h-1.5 rounded-full bg-[#F3D574] animate-star" />
+          <div className="absolute top-[12%] left-[16%] w-1.5 h-1.5 rounded-full bg-[#F3D574] animate-star will-change-[transform,opacity]" />
           <div
-            className="absolute top-[25%] right-[20%] w-1.5 h-1.5 rounded-full bg-[#A5B4FC] animate-star"
+            className="absolute top-[25%] right-[20%] w-1.5 h-1.5 rounded-full bg-[#A5B4FC] animate-star will-change-[transform,opacity]"
             style={{ animationDelay: '1.1s' }}
           />
           <div
-            className="absolute top-[48%] left-[10%] w-1 h-1 rounded-full bg-[#F3D574] animate-star"
+            className="absolute top-[48%] left-[10%] w-1 h-1 rounded-full bg-[#F3D574] animate-star will-change-[transform,opacity]"
             style={{ animationDelay: '2.2s' }}
           />
           <div
-            className="absolute top-[68%] right-[14%] w-1.5 h-1.5 rounded-full bg-[#FAF6EE] animate-star"
+            className="absolute top-[68%] right-[14%] w-1.5 h-1.5 rounded-full bg-[#FAF6EE] animate-star will-change-[transform,opacity]"
             style={{ animationDelay: '0.7s' }}
           />
           <div
-            className="absolute top-[84%] left-[25%] w-1 h-1 rounded-full bg-[#A5B4FC] animate-star"
+            className="absolute top-[84%] left-[25%] w-1 h-1 rounded-full bg-[#A5B4FC] animate-star will-change-[transform,opacity]"
             style={{ animationDelay: '1.7s' }}
           />
         </>
@@ -117,7 +119,7 @@ export function ShemaCosmicBackdrop({
   return (
     <div
       aria-hidden="true"
-      className={`no-print fixed inset-0 z-0 pointer-events-none overflow-hidden bg-[#070912] transition-opacity duration-700 ease-in-out ${
+      className={`no-print fixed inset-0 z-0 pointer-events-none overflow-hidden bg-[#070912] transform-gpu will-change-[opacity] transition-opacity duration-700 ease-in-out ${
         active ? 'opacity-100' : 'opacity-0'
       }`}
     >
@@ -129,7 +131,6 @@ export function ShemaCosmicBackdrop({
 export default function ShemaKavana({
   showNikud = true,
   hebrewFontClass = 'font-he-frank',
-  fullScreenCosmic = false,
   animationsOn: controlledAnimationsOn,
   onToggleAnimations,
 }: ShemaKavanaProps) {
@@ -152,19 +153,9 @@ export default function ShemaKavana({
   }, [activeModal]);
 
   return (
-    <div
-      className={`relative overflow-hidden rounded-2xl border text-[#F4EFE6] px-4 py-5 sm:px-7 sm:py-7 font-sans shadow-xl transition-colors duration-700 ease-in-out ${
-        fullScreenCosmic
-          ? 'border-[#D4AF37]/25 bg-[#0B0E1D]/60 backdrop-blur-sm'
-          : 'border-[#D4AF37]/30 bg-[#070912]'
-      }`}
-    >
-      {/* Contained cosmic layers fade in when full-screen backdrop scrolls away */}
-      <div
-        className={`absolute inset-0 pointer-events-none overflow-hidden transition-opacity duration-700 ease-in-out ${
-          fullScreenCosmic ? 'opacity-0' : 'opacity-100'
-        }`}
-      >
+    <div className="relative overflow-hidden rounded-2xl border border-[#D4AF37]/30 bg-[#070912] text-[#F4EFE6] px-4 py-5 sm:px-7 sm:py-7 font-sans shadow-xl">
+      {/* Persistent cosmic card layers avoid backdrop-blur snaps and cross-fade blinks on scroll */}
+      <div className="absolute inset-0 pointer-events-none overflow-hidden">
         <CosmicSkyLayers animationsOn={animationsOn} />
       </div>
 

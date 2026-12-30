@@ -1,4 +1,42 @@
-import { useState, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { formatDuration, type HitbodedutStats } from '../utils/backupData';
+import { toLocalDateKey } from '../utils/studyStreak';
+
+function parseLocalDateKey(dateKey: string): Date {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+}
+
+function getWeekStartKey(dateKey: string): string {
+  const date = parseLocalDateKey(dateKey);
+  date.setDate(date.getDate() - date.getDay()); // Sunday–Saturday week
+  return toLocalDateKey(date.getTime());
+}
+
+function formatDayLabel(dateKey: string, todayKey: string, yesterdayKey: string): string {
+  if (dateKey === todayKey) return 'Today';
+  if (dateKey === yesterdayKey) return 'Yesterday';
+  return parseLocalDateKey(dateKey).toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+function formatWeekLabel(weekStartKey: string, currentWeekKey: string): string {
+  if (weekStartKey === currentWeekKey) return 'This week';
+  const start = parseLocalDateKey(weekStartKey);
+  const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+  const startStr = start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const endStr = end.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return `${startStr} – ${endStr}`;
+}
+
+interface HitbodedutProps {
+  stats?: HitbodedutStats;
+  onRecordTime?: (elapsedSeconds: number, completedSession: boolean) => void;
+  onResetStats?: () => void;
+}
 
 const SOURCES = {
   hitbodedut: {
@@ -12,10 +50,14 @@ const SOURCES = {
   },
 };
 
-export default function Hitbodedut() {
+export default function Hitbodedut({ stats, onRecordTime, onResetStats }: HitbodedutProps) {
   const [promptsOn, setPromptsOn] = useState(true);
   const [animationsOn, setAnimationsOn] = useState(true);
   const [activeModal, setActiveModal] = useState(false);
+  const [statsModalOpen, setStatsModalOpen] = useState(false);
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [statsView, setStatsView] = useState<'day' | 'week'>('day');
+  const [pendingDisplaySeconds, setPendingDisplaySeconds] = useState(0);
 
   const PRESETS = [
     { label: '30s', seconds: 30 },
@@ -32,6 +74,17 @@ export default function Hitbodedut() {
   const [isRunning, setIsRunning] = useState(false);
 
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const pendingSecondsRef = useRef(0);
+  const recordTimeRef = useRef(onRecordTime);
+  recordTimeRef.current = onRecordTime;
+
+  const flushPendingTime = useCallback((completedSession: boolean) => {
+    const secs = pendingSecondsRef.current;
+    if (secs <= 0 && !completedSession) return;
+    pendingSecondsRef.current = 0;
+    setPendingDisplaySeconds(0);
+    recordTimeRef.current?.(secs, completedSession);
+  }, []);
 
   const unlockAudio = () => {
     try {
@@ -85,21 +138,141 @@ export default function Hitbodedut() {
   useEffect(() => {
     if (!isRunning) return;
     if (secondsLeft <= 0) {
+      flushPendingTime(true);
       setIsRunning(false);
       playGentleChime();
       return;
     }
     const interval = setInterval(() => {
-      setSecondsLeft((prev) => prev - 1);
+      pendingSecondsRef.current += 1;
+      setPendingDisplaySeconds(pendingSecondsRef.current);
+      setSecondsLeft((prev) => Math.max(0, prev - 1));
     }, 1000);
     return () => clearInterval(interval);
-  }, [isRunning, secondsLeft]);
+  }, [isRunning, secondsLeft, flushPendingTime]);
+
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushPendingTime(false);
+      }
+    };
+    const onPageHide = () => flushPendingTime(false);
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', onPageHide);
+      flushPendingTime(false);
+    };
+  }, [flushPendingTime]);
+
+  useEffect(() => {
+    if (!activeModal && !statsModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setActiveModal(false);
+        setStatsModalOpen(false);
+        setConfirmResetOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeModal, statsModalOpen]);
+
+  const handleResetStats = () => {
+    pendingSecondsRef.current = 0;
+    setPendingDisplaySeconds(0);
+    setConfirmResetOpen(false);
+    onResetStats?.();
+  };
 
   const handleSelectTime = (secs: number) => {
+    flushPendingTime(false);
     setIsRunning(false);
     setSelectedSeconds(secs);
     setSecondsLeft(secs);
   };
+
+  const totalTrackedSeconds = (stats?.totalSeconds ?? 0) + pendingDisplaySeconds;
+  const completedSessions = stats?.sessions ?? 0;
+  const lastSessionLabel =
+    stats?.lastSessionAt && !Number.isNaN(Date.parse(stats.lastSessionAt))
+      ? new Date(stats.lastSessionAt).toLocaleString()
+      : null;
+
+  const { dayRows, weekRows, todaySeconds, thisWeekSeconds } = useMemo(() => {
+    const now = new Date();
+    const todayKey = toLocalDateKey(now.getTime());
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    const yesterdayKey = toLocalDateKey(yesterday.getTime());
+    const currentWeekKey = getWeekStartKey(todayKey);
+
+    const dailyMap: Record<string, number> = { ...(stats?.dailySeconds ?? {}) };
+    if (pendingDisplaySeconds > 0) {
+      dailyMap[todayKey] = (dailyMap[todayKey] ?? 0) + pendingDisplaySeconds;
+    }
+
+    // Build day-by-day rows: last 7 days + any older recorded days
+    const recentDayKeys: string[] = [];
+    for (let i = 0; i < 7; i += 1) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      recentDayKeys.push(toLocalDateKey(d.getTime()));
+    }
+    const recentDaySet = new Set(recentDayKeys);
+    const olderDayKeys = Object.keys(dailyMap)
+      .filter((k) => !recentDaySet.has(k) && dailyMap[k] > 0)
+      .sort((a, b) => b.localeCompare(a));
+
+    const allDayKeys = [...recentDayKeys, ...olderDayKeys];
+    const days = allDayKeys.map((key) => ({
+      key,
+      label: formatDayLabel(key, todayKey, yesterdayKey),
+      seconds: dailyMap[key] ?? 0,
+      isCurrent: key === todayKey,
+    }));
+
+    // Build week-by-week rows: last 4 weeks + any older recorded weeks (Sunday–Saturday)
+    const weeklyTotals: Record<string, number> = {};
+    for (const [dayKey, secs] of Object.entries(dailyMap)) {
+      if (secs <= 0) continue;
+      const wk = getWeekStartKey(dayKey);
+      weeklyTotals[wk] = (weeklyTotals[wk] ?? 0) + secs;
+    }
+
+    const recentWeekKeys: string[] = [];
+    const curWeekDate = parseLocalDateKey(currentWeekKey);
+    for (let i = 0; i < 4; i += 1) {
+      const d = new Date(
+        curWeekDate.getFullYear(),
+        curWeekDate.getMonth(),
+        curWeekDate.getDate() - i * 7,
+      );
+      recentWeekKeys.push(toLocalDateKey(d.getTime()));
+    }
+    const recentWeekSet = new Set(recentWeekKeys);
+    const olderWeekKeys = Object.keys(weeklyTotals)
+      .filter((k) => !recentWeekSet.has(k) && weeklyTotals[k] > 0)
+      .sort((a, b) => b.localeCompare(a));
+
+    const weeks = [...recentWeekKeys, ...olderWeekKeys].map((key) => ({
+      key,
+      label: formatWeekLabel(key, currentWeekKey),
+      seconds: weeklyTotals[key] ?? 0,
+      isCurrent: key === currentWeekKey,
+    }));
+
+    return {
+      dayRows: days,
+      weekRows: weeks,
+      todaySeconds: dailyMap[todayKey] ?? 0,
+      thisWeekSeconds: weeklyTotals[currentWeekKey] ?? 0,
+    };
+  }, [stats?.dailySeconds, pendingDisplaySeconds]);
+
+  const activeRows = statsView === 'day' ? dayRows : weekRows;
+  const maxActiveSeconds = Math.max(1, ...activeRows.map((r) => r.seconds));
 
   const formatTime = (totalSeconds: number) => {
     const m = Math.floor(totalSeconds / 60);
@@ -318,9 +491,18 @@ export default function Hitbodedut() {
 
         {/* SECTION 2: Meditative Quiet Timer */}
         <div className="mb-6 rounded-2xl bg-[#111424]/70 backdrop-blur-md border border-[#D4AF37]/15 p-5 text-center">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.15em] text-[#E5C158]">
-            Quiet Timer
-          </span>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.15em] text-[#E5C158]">
+              Quiet Timer
+            </span>
+            <button
+              type="button"
+              onClick={() => setStatsModalOpen(true)}
+              className="text-[11px] text-[#A5A0B8] hover:text-[#E5C158] underline underline-offset-2 transition-colors"
+            >
+              Stats{totalTrackedSeconds > 0 ? ` · ${formatDuration(totalTrackedSeconds)}` : ''}
+            </button>
+          </div>
 
           {/* Breathing Circle */}
           <div className="my-5 flex justify-center">
@@ -360,8 +542,13 @@ export default function Hitbodedut() {
             <button
               onClick={() => {
                 unlockAudio();
-                if (secondsLeft === 0) setSecondsLeft(selectedSeconds);
-                setIsRunning(!isRunning);
+                if (isRunning) {
+                  flushPendingTime(false);
+                  setIsRunning(false);
+                } else {
+                  if (secondsLeft === 0) setSecondsLeft(selectedSeconds);
+                  setIsRunning(true);
+                }
               }}
               className="px-5 py-2 rounded-full bg-[#D4AF37] text-[#070912] text-xs font-semibold hover:bg-[#E5C158] transition-colors"
             >
@@ -369,6 +556,7 @@ export default function Hitbodedut() {
             </button>
             <button
               onClick={() => {
+                flushPendingTime(false);
                 setIsRunning(false);
                 setSecondsLeft(selectedSeconds);
               }}
@@ -493,6 +681,186 @@ export default function Hitbodedut() {
                 </li>
               ))}
             </ul>
+          </div>
+        </div>
+      )}
+      {/* Stats Modal */}
+      {statsModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+          onClick={() => {
+            setConfirmResetOpen(false);
+            setStatsModalOpen(false);
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Personal prayer stats"
+        >
+          <div
+            className="w-full max-w-sm max-h-[82dvh] flex flex-col rounded-2xl bg-[#131629]/95 border border-[#D4AF37]/25 p-5 shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="shrink-0 flex items-center justify-between mb-4">
+              <h3 className="text-sm font-semibold text-[#E5C158]">
+                Personal Prayer Stats
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmResetOpen(false);
+                  setStatsModalOpen(false);
+                }}
+                aria-label="Close stats"
+                className="text-sm text-[#A5A0B8] hover:text-[#FAF6EE] px-2 py-0.5"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="shrink-0 grid grid-cols-2 gap-2.5 mb-3">
+              <div className="rounded-xl bg-[#171B30]/75 border border-[#2C3152]/70 p-3 text-center">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#A5A0B8]">
+                  Total Time
+                </div>
+                <div className="text-xl font-bold text-[#FAF6EE] mt-1">
+                  {formatDuration(totalTrackedSeconds)}
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-[#171B30]/75 border border-[#2C3152]/70 p-3 text-center">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#A5A0B8]">
+                  Completed
+                </div>
+                <div className="text-xl font-bold text-[#FAF6EE] mt-1">
+                  {completedSessions}
+                </div>
+              </div>
+            </div>
+
+            {/* Day-by-Day / Week-by-Week Toggle */}
+            <div className="shrink-0 flex items-center justify-between gap-2 mb-2.5">
+              <div
+                role="tablist"
+                aria-label="Stats breakdown"
+                className="inline-flex items-center gap-0.5 rounded-lg border border-[#2C3152] bg-[#0A0C18]/70 p-0.5"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={statsView === 'day'}
+                  onClick={() => setStatsView('day')}
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                    statsView === 'day'
+                      ? 'bg-[#D4AF37] text-[#070912]'
+                      : 'text-[#A5A0B8] hover:text-[#FAF6EE]'
+                  }`}
+                >
+                  By Day
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={statsView === 'week'}
+                  onClick={() => setStatsView('week')}
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                    statsView === 'week'
+                      ? 'bg-[#D4AF37] text-[#070912]'
+                      : 'text-[#A5A0B8] hover:text-[#FAF6EE]'
+                  }`}
+                >
+                  By Week
+                </button>
+              </div>
+
+              <span className="text-[11px] text-[#A5A0B8]">
+                {statsView === 'day'
+                  ? `Today: ${formatDuration(todaySeconds)}`
+                  : `Week: ${formatDuration(thisWeekSeconds)}`}
+              </span>
+            </div>
+
+            <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-0.5 mb-3">
+              {activeRows.map((row) => {
+                const pct = row.seconds > 0 ? Math.max(4, (row.seconds / maxActiveSeconds) * 100) : 0;
+                return (
+                  <div
+                    key={row.key}
+                    className={`rounded-lg px-2.5 py-2 border ${
+                      row.isCurrent
+                        ? 'bg-[#1A1F38]/85 border-[#D4AF37]/35'
+                        : 'bg-[#171B30]/55 border-[#2C3152]/55'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs mb-1">
+                      <span
+                        className={
+                          row.isCurrent ? 'font-semibold text-[#F3D574]' : 'text-[#D6D1E6]'
+                        }
+                      >
+                        {row.label}
+                      </span>
+                      <span className="font-semibold text-[#FAF6EE] tabular-nums">
+                        {formatDuration(row.seconds)}
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-[#0A0C18]/80 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-[#D4AF37] to-[#F3D574] transition-all duration-300"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {lastSessionLabel && (
+              <div className="shrink-0 text-[11px] text-[#A5A0B8] text-center mb-2.5">
+                Last session: <span className="text-[#D6D1E6]">{lastSessionLabel}</span>
+              </div>
+            )}
+
+            <p className="shrink-0 text-[11px] text-[#A5A0B8] leading-relaxed text-center border-t border-[#232742]/80 pt-3">
+              Day and week totals use your local timezone and are included in your Export / Import Backup.
+            </p>
+
+            {onResetStats && (totalTrackedSeconds > 0 || completedSessions > 0) && (
+              <div className="shrink-0 mt-3 pt-3 border-t border-[#232742]/80">
+                {confirmResetOpen ? (
+                  <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 p-3 text-center space-y-2.5">
+                    <p className="text-xs text-rose-200 leading-snug">
+                      Reset all personal prayer time, completed sessions, and daily/weekly history?
+                    </p>
+                    <div className="flex items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleResetStats}
+                        className="px-3.5 py-1.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition-colors"
+                      >
+                        Confirm Reset
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmResetOpen(false)}
+                        className="px-3.5 py-1.5 rounded-full border border-[#2E324D] text-xs text-[#D6D1E6] hover:text-[#FAF6EE] transition-colors"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmResetOpen(true)}
+                      className="text-[11px] font-medium text-rose-300/85 hover:text-rose-200 underline underline-offset-2 transition-colors"
+                    >
+                      Reset Stats
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}

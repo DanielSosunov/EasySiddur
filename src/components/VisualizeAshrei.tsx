@@ -7,7 +7,6 @@ import {
   type AshreiSimpleVerse,
   type AshreiSourceKey,
 } from '../data/ashreiVisualization';
-import { formatHebrew } from '../utils/hebrew';
 
 export const ASHREI_VERSE_MAP: ReadonlyMap<string, AshreiSimpleVerse> = new Map(
   ASHREI_SIMPLE_VERSES.map((v) => [v.segmentId, v]),
@@ -36,8 +35,6 @@ function SmoothCollapse({
 
 export function AshreiVisualizeIntro({
   open,
-  showNikud,
-  hebrewFontClass,
   onOpenSources,
   onJumpToFocus,
 }: {
@@ -47,8 +44,6 @@ export function AshreiVisualizeIntro({
   onOpenSources: (key: AshreiSourceKey) => void;
   onJumpToFocus: () => void;
 }) {
-  const he = (text: string) => formatHebrew(text, showNikud);
-
   return (
     <SmoothCollapse open={open}>
       <div className="no-print pb-7 space-y-4">
@@ -125,16 +120,18 @@ export function AshreiVisualizeIntro({
             </button>
           </div>
           <p className="text-xs sm:text-sm text-ink-800 dark:text-[#F1ECE2] leading-relaxed">
-            When you reach{' '}
-            <span
-              className={`hebrew-text ${hebrewFontClass} font-bold text-brass-600 dark:text-[#E2B869]`}
-              lang="he"
-            >
-              {he('פּוֹתֵחַ אֶת־יָדֶךָ')}
+            <em>
+              “One should focus one&apos;s heart during the verse &quot;You open Your hand...&quot;
+              and if he does not focus then he must return and say the verse again.”
+            </em>{' '}
+            <span className="text-[11px] text-ink-500 dark:text-white/55">
+              (Shulchan Aruch, OC 51:7 · CC0)
             </span>{' '}
-            (<strong>v. 16 · <span className="hebrew-text" lang="he">פ</span></strong>), pause 2
-            seconds and mean it: <em>“God personally provides for every living thing — including me.”</em>{' '}
-            If you missed it without focus, repeat that one verse.
+            Radak on Ps. 145:16:{' '}
+            <em>
+              “This means that You give them their food abundantly, so that they are satisfied, each
+              according to its desire.”
+            </em>
           </p>
           <button
             type="button"
@@ -150,76 +147,13 @@ export function AshreiVisualizeIntro({
   );
 }
 
-export function AshreiAlphabetRibbon({
-  open,
-  onJumpToId,
-  onOpenSources,
-}: {
-  open: boolean;
-  onJumpToId: (id: string) => void;
-  onOpenSources: (key: AshreiSourceKey) => void;
-}) {
-  return (
-    <SmoothCollapse open={open}>
-      <div className="no-print pb-4">
-        <div className="rounded-xl border border-parchment-200 dark:border-white/10 bg-white/85 dark:bg-[#1C1A17] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-sm">
-          <div
-            className="flex flex-wrap items-center gap-1"
-            dir="rtl"
-            aria-label="Jump to any letter in Psalm 145"
-          >
-            {ASHREI_SIMPLE_VERSES.map((v) => (
-              <span key={v.segmentId} className="contents">
-                {v.verseNum === 14 && (
-                  <button
-                    type="button"
-                    onClick={() => onJumpToId('ashrei-nun-note')}
-                    title="Why Nun (נ) is skipped"
-                    className="h-6 w-6 rounded-md border border-dashed border-amber-500/65 bg-amber-500/10 text-[11px] font-bold text-amber-700 dark:text-amber-300 flex items-center justify-center hover:bg-amber-500/20 transition-colors"
-                  >
-                    נ
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => onJumpToId(`ashrei-v${v.verseNum}`)}
-                  title={`Jump to ${v.letterName} (v. ${v.verseNum})`}
-                  className={`h-6 w-6 rounded-md text-[11px] font-bold flex items-center justify-center transition-colors ${
-                    v.verseNum === 16
-                      ? 'border border-brass-500 bg-brass-500/20 text-brass-600 dark:text-[#E2B869]'
-                      : 'text-ink-700 dark:text-white/75 hover:bg-parchment-100 dark:hover:bg-white/10'
-                  }`}
-                >
-                  {v.letter}
-                </button>
-              </span>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onOpenSources('alphabet')}
-            className="text-[11px] text-ink-500 dark:text-white/55 hover:text-brass-600 dark:hover:text-[#E2B869] underline underline-offset-2 shrink-0"
-          >
-            Sources
-          </button>
-        </div>
-      </div>
-    </SmoothCollapse>
-  );
-}
-
 export function AshreiNunBridge({
   open,
-  showNikud,
-  hebrewFontClass,
 }: {
   open: boolean;
   showNikud: boolean;
   hebrewFontClass: string;
 }) {
-  const he = (text: string) => formatHebrew(text, showNikud);
-
   return (
     <SmoothCollapse open={open}>
       <div
@@ -231,15 +165,13 @@ export function AshreiNunBridge({
         </span>
         <p className="min-w-0 text-xs sm:text-[13px] text-ink-700 dark:text-white/80 leading-relaxed">
           <span className="font-bold text-amber-900 dark:text-amber-200">
-            Why <span className="hebrew-text" lang="he">נ</span> (Nun) is skipped:{' '}
+            Berakhot 4b (A. Cohen, 1921 · Public Domain):{' '}
           </span>
-          It recalls downfall in Amos 5:2 (“
-          <span className={`hebrew-text ${hebrewFontClass}`} lang="he">
-            {he('נָפְלָה')}
-          </span>
-          ”). David moved straight to{' '}
-          <span className="hebrew-text font-semibold" lang="he">ס</span> (below) to answer with
-          hope: <em>God upholds all who fall</em> (Berakhot 4b).
+          “R. Johanan said: Why is there no verse beginning with the letter N in that Psalm? Because
+          it would refer to the downfall of Israel&apos;s enemies; as it is written, &quot;Fallen
+          (Naphelah) is the virgin of Israel, she shall no more rise&quot; (Amos v. 2). … Rab Nahman
+          b. Isaac said: Even so, David refers to it and finds support for Israel in the Holy
+          Spirit; as it is said, &quot;The Lord upholdeth all that fall&quot; (Ps. cxlv. 14).”
         </p>
       </div>
     </SmoothCollapse>

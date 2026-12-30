@@ -4,8 +4,8 @@ import { createPortal } from 'react-dom';
 import { NUSACH_OPTIONS, PRAYER_OPTIONS } from '../data/metadata';
 import type { PrayerId, ReaderSettings } from '../types/prayer';
 
-export type AppView = 'pray' | 'study' | 'game-amidah' | 'game-amidah-order' | 'alef-bet' | 'hitbodedut' | 'settings' | 'export-data';
-export type AmidahViewMode = 'map' | 'list';
+export type AppView = 'pray' | 'study' | 'game-amidah' | 'alef-bet' | 'hitbodedut' | 'settings' | 'export-data';
+export type AmidahViewMode = 'map' | 'list' | 'order';
 
 interface TopBarProps {
   settings: ReaderSettings;
@@ -74,15 +74,17 @@ export function TopBar({
 
   const isKavana = activeView === 'hitbodedut';
   const useCosmicPalette = isKavana || isShemaCosmic;
-  const isGameMap = activeView === 'game-amidah' && amidahViewMode === 'map';
+  const showAmidahTopToggle = activeView === 'game-amidah';
 
   return (
     <header
       className={`no-print transition-colors duration-700 ease-in-out ${
         isKavana
           ? 'bg-transparent'
-          : isGameMap
-            ? 'bg-parchment-50/90 dark:bg-[#141311]/90 backdrop-blur-md'
+          : showAmidahTopToggle
+            ? amidahViewMode === 'map'
+              ? 'bg-parchment-50/90 dark:bg-[#141311]/90 backdrop-blur-md'
+              : 'border-b border-parchment-200 dark:border-white/10 bg-parchment-50/95 dark:bg-[#141311]/95 backdrop-blur-md'
             : isShemaCosmic
               ? 'border-b border-[#D4AF37]/20 bg-[#070912]/80 backdrop-blur-md'
               : 'border-b border-parchment-200 dark:border-white/10 bg-parchment-50/95 dark:bg-[#141311]/95 backdrop-blur-md'
@@ -91,10 +93,10 @@ export function TopBar({
       <div
         ref={headerRef}
         className={`mx-auto flex items-center justify-between gap-2.5 sm:gap-3 ${
-          isGameMap ? 'max-w-5xl px-3 sm:px-4 py-2.5' : 'max-w-4xl px-4 py-3'
+          showAmidahTopToggle ? 'max-w-5xl px-3 sm:px-4 py-2.5' : 'max-w-4xl px-4 py-3'
         }`}
       >
-        {/* Left: Menu Button (+ Map/List in Game Map mode, or Nusach otherwise) */}
+        {/* Left: Menu Button (+ Map/List/Order in Game Amidah, or Nusach otherwise) */}
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <button
             type="button"
@@ -110,27 +112,47 @@ export function TopBar({
             <Menu className="h-4 w-4" />
           </button>
 
-          {isGameMap ? (
+          {showAmidahTopToggle ? (
             <div
               role="group"
               aria-label="Amidah view mode"
-              className="inline-flex items-center gap-0.5 rounded-xl border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] p-0.5 shadow-sm"
+              className="inline-flex items-center gap-0.5 rounded-xl border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] p-0.5 shadow-sm shrink-0"
             >
               <button
                 type="button"
                 onClick={() => onChangeAmidahViewMode?.('map')}
-                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-[#1C1A17] transition-colors"
+                className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-lg px-2 sm:px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                  amidahViewMode === 'map'
+                    ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-[#1C1A17]'
+                    : 'text-ink-600 dark:text-white/75 hover:bg-parchment-100 dark:hover:bg-white/10'
+                }`}
               >
-                <MapIcon className="h-3.5 w-3.5" />
+                <MapIcon className="h-3.5 w-3.5 shrink-0" />
                 <span>Map</span>
               </button>
               <button
                 type="button"
                 onClick={() => onChangeAmidahViewMode?.('list')}
-                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-ink-600 dark:text-white/75 hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
+                className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-lg px-2 sm:px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                  amidahViewMode === 'list'
+                    ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-[#1C1A17]'
+                    : 'text-ink-600 dark:text-white/75 hover:bg-parchment-100 dark:hover:bg-white/10'
+                }`}
               >
-                <LayoutGrid className="h-3.5 w-3.5" />
+                <LayoutGrid className="h-3.5 w-3.5 shrink-0" />
                 <span>List</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeAmidahViewMode?.('order')}
+                className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-lg px-2 sm:px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                  amidahViewMode === 'order'
+                    ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-[#1C1A17]'
+                    : 'text-ink-600 dark:text-white/75 hover:bg-parchment-100 dark:hover:bg-white/10'
+                }`}
+              >
+                <ListOrdered className="h-3.5 w-3.5 shrink-0" />
+                <span>Order</span>
               </button>
             </div>
           ) : (
@@ -163,9 +185,9 @@ export function TopBar({
           )}
         </div>
 
-        {/* Right: Nusach in Game Map mode, or Logo in normal views */}
-        {isGameMap ? (
-          <div className="text-right min-w-0 shrink-0">
+        {/* Right: Nusach in Game Amidah, or Logo in normal views */}
+        {showAmidahTopToggle ? (
+          <div className="text-right min-w-0">
             <div className="text-[10px] uppercase tracking-wider font-medium text-brass-600 dark:text-brass-500 leading-none">
               Nusach
             </div>
@@ -268,10 +290,7 @@ export function TopBar({
                             : 'opacity-55 cursor-not-allowed text-ink-500 dark:text-white/40'
                       }`}
                     >
-                      <span className="flex items-center gap-2.5 min-w-0">
-                        <BookOpen className="h-4 w-4 shrink-0" />
-                        <span className="truncate">{p.label}</span>
-                      </span>
+                      <span className="truncate min-w-0">{p.label}</span>
                       <span
                         className={`hebrew-text font-he-frank text-sm shrink-0 ${
                           isActive ? 'text-white/85' : 'text-ink-500 dark:text-white/55'
@@ -316,22 +335,6 @@ export function TopBar({
                 >
                   <Gamepad2 className="h-4 w-4 shrink-0" />
                   <span>Game - Amidah</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    onChangeView('game-amidah-order');
-                    setSidebarOpen(false);
-                  }}
-                  className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors ${
-                    activeView === 'game-amidah-order'
-                      ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-white'
-                      : 'text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
-                  }`}
-                >
-                  <ListOrdered className="h-4 w-4 shrink-0" />
-                  <span>Game - Amidah Order</span>
                 </button>
 
                 <button

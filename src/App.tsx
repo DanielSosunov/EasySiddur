@@ -1,8 +1,7 @@
 import { Sparkles, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlefBetPage } from './components/AlefBetPage';
 import { AmidahGame } from './components/AmidahGame';
-import { AmidahOrderGame } from './components/AmidahOrderGame';
 import { ExportDataPage } from './components/ExportDataPage';
 import { FlashcardSession } from './components/FlashcardSession';
 import Hitbodedut from './components/Hitbodedut';
@@ -34,12 +33,14 @@ const PRODUCTION_ORIGIN = 'https://www.easysiddur.com';
 
 interface ParsedLocation {
   view: AppView;
+  amidahViewMode?: AmidahViewMode;
   prayer?: PrayerId;
   section?: string;
   isShareRef: boolean;
   hashSection?: string;
   shemaKavana?: boolean;
   ashreiVisualize?: boolean;
+  aleinuKavana?: boolean;
 }
 
 function parseLocation(pathname: string, search = '', hash = ''): ParsedLocation {
@@ -63,6 +64,9 @@ function parseLocation(pathname: string, search = '', hash = ''): ParsedLocation
   if (clean === '/kabbalah/ashrei' || clean === '/visualize/ashrei') {
     return { view: 'pray', prayer: 'ashrei', isShareRef, ashreiVisualize: true };
   }
+  if (clean === '/kabbalah/aleinu' || clean === '/visualize/aleinu') {
+    return { view: 'pray', prayer: 'aleinu', isShareRef, aleinuKavana: true };
+  }
   if (clean === '/kabbalah/hitbodedut') return { view: 'hitbodedut', isShareRef };
   if (
     clean === '/game/amidah' ||
@@ -79,7 +83,7 @@ function parseLocation(pathname: string, search = '', hash = ''): ParsedLocation
     clean === '/game/amidah-structure' ||
     clean === '/game/chatimot'
   ) {
-    return { view: 'game-amidah-order', isShareRef };
+    return { view: 'game-amidah', amidahViewMode: 'order', isShareRef };
   }
   if (clean === '/settings') return { view: 'settings', isShareRef };
   if (clean === '/export-data' || clean === '/save-data') {
@@ -94,14 +98,15 @@ function parseLocation(pathname: string, search = '', hash = ''): ParsedLocation
   if (studyMatch && VALID_PRAYERS.includes(studyMatch[1] as PrayerId)) {
     return { view: 'study', prayer: studyMatch[1] as PrayerId, section, isShareRef };
   }
-  return { view: 'pray', isShareRef, hashSection };
+  return { view: 'pray', prayer: 'shema', isShareRef, hashSection };
 }
 
-function buildPath(view: AppView, prayer: PrayerId): string {
+function buildPath(view: AppView, prayer: PrayerId, amidahViewMode: AmidahViewMode): string {
   if (view === 'alef-bet') return '/alef-bet';
   if (view === 'hitbodedut') return '/kabbalah/hitbodedut';
-  if (view === 'game-amidah') return '/game/amidah';
-  if (view === 'game-amidah-order') return '/game/amidah-order';
+  if (view === 'game-amidah') {
+    return amidahViewMode === 'order' ? '/game/amidah-order' : '/game/amidah';
+  }
   if (view === 'settings') return '/settings';
   if (view === 'export-data') return '/export-data';
   if (view === 'study') return `/study/${prayer}`;
@@ -132,9 +137,15 @@ export default function App() {
     'siddur-learner-ashrei-visualize-v1',
     false,
   );
+  const [aleinuKavana, setAleinuKavana] = useLocalStorage<boolean>(
+    'siddur-learner-aleinu-kavana-v1',
+    false,
+  );
   const [shemaScrolledPast, setShemaScrolledPast] = useState(false);
   const [shemaAnimationsOn, setShemaAnimationsOn] = useState(true);
-  const [amidahViewMode, setAmidahViewMode] = useState<AmidahViewMode>('map');
+  const [amidahViewMode, setAmidahViewMode] = useState<AmidahViewMode>(
+    () => initialRoute.amidahViewMode ?? 'map',
+  );
   const [studySectionId, setStudySectionId] = useState<string | undefined>(
     () => initialRoute.section,
   );
@@ -191,19 +202,23 @@ export default function App() {
     if (initialRoute.ashreiVisualize) {
       setAshreiVisualize(true);
     }
+    if (initialRoute.aleinuKavana) {
+      setAleinuKavana(true);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Sync URL & document title/description/OG tags when view, prayer, or study section changes
   useEffect(() => {
-    if (!didInitRouteRef.current) {
+    const isInitialSync = !didInitRouteRef.current;
+    if (isInitialSync) {
       didInitRouteRef.current = true;
       if (initialRoute.prayer && initialRoute.prayer !== settings.prayer) {
         return;
       }
     }
 
-    const targetPath = buildPath(activeView, settings.prayer);
+    const targetPath = buildPath(activeView, settings.prayer, amidahViewMode);
     const params = new URLSearchParams(window.location.search);
     if (activeView === 'study' && studySectionId) {
       params.set('section', studySectionId);
@@ -225,7 +240,11 @@ export default function App() {
     const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
 
     if (currentUrl !== targetUrl) {
-      window.history.pushState(null, '', targetUrl);
+      if (isInitialSync) {
+        window.history.replaceState(null, '', targetUrl);
+      } else {
+        window.history.pushState(null, '', targetUrl);
+      }
     }
 
     const title =
@@ -234,9 +253,9 @@ export default function App() {
         : activeView === 'hitbodedut'
           ? 'Hitbodedut: Personal Prayer (Kabbalah) — Easy Siddur'
           : activeView === 'game-amidah'
-            ? 'Game - Amidah — Easy Siddur'
-            : activeView === 'game-amidah-order'
+            ? amidahViewMode === 'order'
               ? 'Game - Amidah Order — Easy Siddur'
+              : 'Game - Amidah — Easy Siddur'
             : activeView === 'settings'
               ? 'Settings — Easy Siddur'
               : activeView === 'export-data'
@@ -252,9 +271,9 @@ export default function App() {
         : activeView === 'hitbodedut'
           ? 'Guided Hitbodedut (personal prayer in your own words) with a quiet timer, prompts, and Shema Koleinu tips.'
           : activeView === 'game-amidah'
-            ? 'Track your word mastery across every piece of the Weekday Amidah and jump directly into study.'
-            : activeView === 'game-amidah-order'
+            ? amidahViewMode === 'order'
               ? 'Quickly sort and order all 19 blessings of the Weekday Amidah across Praise, Requests, and Thanks.'
+              : 'Track your word mastery across every piece of the Weekday Amidah and jump directly into study.'
             : activeView === 'settings'
               ? 'Customize text layers, Hebrew font, transliteration style, text size, and appearance.'
               : activeView === 'export-data'
@@ -320,6 +339,7 @@ export default function App() {
     }
   }, [
     activeView,
+    amidahViewMode,
     settings.prayer,
     studySectionId,
     scrollTargetSection,
@@ -338,6 +358,9 @@ export default function App() {
         window.location.hash,
       );
       setActiveView(parsed.view);
+      if (parsed.view === 'game-amidah') {
+        setAmidahViewMode(parsed.amidahViewMode ?? 'map');
+      }
       setStudySectionId(parsed.section);
       setScrollTargetSection(parsed.hashSection ?? null);
       if (parsed.prayer) {
@@ -349,10 +372,13 @@ export default function App() {
       if (parsed.ashreiVisualize) {
         setAshreiVisualize(true);
       }
+      if (parsed.aleinuKavana) {
+        setAleinuKavana(true);
+      }
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [setSettings, setShemaKavana, setAshreiVisualize]);
+  }, [setSettings, setShemaKavana, setAshreiVisualize, setAleinuKavana]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', settings.darkMode);
@@ -405,6 +431,42 @@ export default function App() {
     });
   };
 
+  const recordHitbodedutTime = useCallback(
+    (elapsedSeconds: number, completedSession: boolean) => {
+      const addSeconds = Math.max(0, Math.floor(elapsedSeconds));
+      if (addSeconds <= 0 && !completedSession) return;
+      const now = Date.now();
+      const nowIso = new Date(now).toISOString();
+      const todayKey = toLocalDateKey(now);
+      setGameStats((prev) => {
+        const prevStats = prev.hitbodedutStats ?? { totalSeconds: 0, sessions: 0 };
+        const nextDaily = { ...(prevStats.dailySeconds ?? {}) };
+        if (addSeconds > 0) {
+          nextDaily[todayKey] = (nextDaily[todayKey] ?? 0) + addSeconds;
+        }
+        return {
+          ...prev,
+          hitbodedutStats: {
+            totalSeconds: prevStats.totalSeconds + addSeconds,
+            sessions: prevStats.sessions + (completedSession ? 1 : 0),
+            lastSessionAt: nowIso,
+            ...(Object.keys(nextDaily).length > 0 ? { dailySeconds: nextDaily } : {}),
+          },
+        };
+      });
+    },
+    [setGameStats],
+  );
+
+  const resetHitbodedutStats = useCallback(() => {
+    setGameStats((prev) => {
+      if (!prev.hitbodedutStats) return prev;
+      const next = { ...prev };
+      delete next.hitbodedutStats;
+      return next;
+    });
+  }, [setGameStats]);
+
   const handleStudyAmidahSection = (sectionId: string) => {
     updateSettings({ prayer: 'amidah' });
     setStudySectionId(sectionId);
@@ -431,13 +493,12 @@ export default function App() {
       return 'Welcome to Easy Siddur — explore the Hebrew alphabet, hard and soft letters, and nikkudot vowels. No account required.';
     }
     if (activeView === 'game-amidah') {
-      return 'Welcome to Easy Siddur — pick any Amidah blessing below to start learning Hebrew words & meaning. No account required.';
-    }
-    if (activeView === 'game-amidah-order') {
-      return 'Welcome to Easy Siddur — swap the blessings around to learn the order of all 19 Weekday Amidah blessings. No account required.';
+      return amidahViewMode === 'order'
+        ? 'Welcome to Easy Siddur — swap the blessings around to learn the order of all 19 Weekday Amidah blessings. No account required.'
+        : 'Welcome to Easy Siddur — pick any Amidah blessing below to start learning Hebrew words & meaning. No account required.';
     }
     return `Welcome to Easy Siddur — explore ${activePrayer.titleEn} with Hebrew, transliteration, and English. No account required.`;
-  }, [showShareWelcome, activeView, studySectionId, activePrayer]);
+  }, [showShareWelcome, activeView, amidahViewMode, studySectionId, activePrayer]);
 
   const isKavana = activeView === 'hitbodedut';
   const isShemaPage = activeView === 'pray' && settings.prayer === 'shema';
@@ -477,6 +538,7 @@ export default function App() {
           onChangeAmidahViewMode={setAmidahViewMode}
           onChangeView={(nextView) => {
             if (nextView !== 'pray') setScrollTargetSection(null);
+            if (nextView === 'game-amidah') setAmidahViewMode('map');
             setActiveView(nextView);
           }}
           onSelectPrayer={(prayer) => {
@@ -526,11 +588,6 @@ export default function App() {
           onClearScrollTarget={() => setScrollTargetSection(null)}
           onChangeSeason={(season) => updateSettings({ season })}
           onChangeSpecialDay={(specialDay) => updateSettings({ specialDay })}
-          onOpenStudy={() => {
-            setStudySectionId(undefined);
-            setActiveView('study');
-          }}
-          onOpenAmidahOrder={() => setActiveView('game-amidah-order')}
           shemaKavana={shemaKavana}
           onToggleShemaKavana={() => setShemaKavana((prev) => !prev)}
           isShemaCosmic={isShemaCosmic}
@@ -539,6 +596,8 @@ export default function App() {
           onShemaScrollPastChange={setShemaScrolledPast}
           ashreiVisualize={ashreiVisualize}
           onToggleAshreiVisualize={() => setAshreiVisualize((prev) => !prev)}
+          aleinuKavana={aleinuKavana}
+          onToggleAleinuKavana={() => setAleinuKavana((prev) => !prev)}
         />
       ) : activeView === 'alef-bet' ? (
         <AlefBetPage
@@ -546,7 +605,11 @@ export default function App() {
           onGoToPray={() => setActiveView('pray')}
         />
       ) : activeView === 'hitbodedut' ? (
-        <Hitbodedut />
+        <Hitbodedut
+          stats={gameStats.hitbodedutStats}
+          onRecordTime={recordHitbodedutTime}
+          onResetStats={resetHitbodedutStats}
+        />
       ) : activeView === 'game-amidah' ? (
         <AmidahGame
           prayer={amidahPrayer}
@@ -560,12 +623,6 @@ export default function App() {
           onReadSection={handleReadAmidahSection}
           onShareMilestone={setShareMilestone}
         />
-      ) : activeView === 'game-amidah-order' ? (
-        <AmidahOrderGame
-          prayer={amidahPrayer}
-          settings={settings}
-          onReadSection={handleReadAmidahSection}
-        />
       ) : activeView === 'settings' ? (
         <SettingsPage
           settings={settings}
@@ -575,7 +632,10 @@ export default function App() {
           onPrint={() => window.print()}
           onResetAllFlashcards={() => {
             setFlashcardProgress({});
-            setGameStats(DEFAULT_GAME_STATS);
+            setGameStats((prev) => ({
+              ...DEFAULT_GAME_STATS,
+              hitbodedutStats: prev.hitbodedutStats,
+            }));
           }}
           onBackToReader={() => setActiveView('pray')}
         />

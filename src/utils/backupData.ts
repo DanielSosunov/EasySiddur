@@ -31,9 +31,17 @@ const VALID_TEXT_SCALES: readonly TextScale[] = ['sm', 'md', 'lg', 'xl'];
 const VALID_SEASONS: readonly SeasonOption[] = ['summer', 'winter'];
 const VALID_SPECIAL_DAYS: readonly SpecialDay[] = SPECIAL_DAY_OPTIONS.map((o) => o.id);
 
+export interface HitbodedutStats {
+  totalSeconds: number;
+  sessions: number;
+  lastSessionAt?: string;
+  dailySeconds?: Record<string, number>;
+}
+
 export interface GameStatsStorage {
   studyDays: string[];
   studiedStations?: string[];
+  hitbodedutStats?: HitbodedutStats;
 }
 
 export const DEFAULT_GAME_STATS: GameStatsStorage = {
@@ -43,7 +51,7 @@ export const DEFAULT_GAME_STATS: GameStatsStorage = {
 
 export const DEFAULT_SETTINGS: ReaderSettings = {
   nusach: 'edot-hamizrach',
-  prayer: 'aleinu',
+  prayer: 'shema',
   showHebrew: true,
   showTranslit: true,
   showEnglish: true,
@@ -100,6 +108,8 @@ export interface ImportSummaryStats {
   updatedCards: number;
   keptCards: number;
   addedStudyDays: number;
+  addedHitbodedutSeconds: number;
+  addedHitbodedutSessions: number;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -213,7 +223,111 @@ export function normalizeStudiedStations(stations: unknown): string[] {
   );
 }
 
+function sanitizeDailySeconds(raw: unknown): Record<string, number> | undefined {
+  if (!isPlainObject(raw)) return undefined;
+  const entries = Object.entries(raw)
+    .filter(([key, val]) => isDateKey(key) && isFiniteNumber(val) && val > 0)
+    .map(([key, val]) => [key, Math.floor(val as number)] as const)
+    .filter(([, val]) => val > 0)
+    .sort(([a], [b]) => a.localeCompare(b));
+
+  if (entries.length === 0) return undefined;
+  return Object.fromEntries(entries);
+}
+
+export function sanitizeHitbodedutStats(raw: unknown): HitbodedutStats | undefined {
+  if (!isPlainObject(raw)) return undefined;
+  const dailySeconds = sanitizeDailySeconds(raw.dailySeconds);
+  const dailySum = dailySeconds
+    ? Object.values(dailySeconds).reduce((acc, v) => acc + v, 0)
+    : 0;
+  const rawTotal =
+    isFiniteNumber(raw.totalSeconds) && raw.totalSeconds >= 0
+      ? Math.floor(raw.totalSeconds)
+      : 0;
+  const totalSeconds = Math.max(rawTotal, dailySum);
+  const sessions =
+    isFiniteNumber(raw.sessions) && raw.sessions >= 0 ? Math.floor(raw.sessions) : 0;
+
+  if (totalSeconds === 0 && sessions === 0) return undefined;
+
+  const entry: HitbodedutStats = { totalSeconds, sessions };
+  if (typeof raw.lastSessionAt === 'string' && !Number.isNaN(Date.parse(raw.lastSessionAt))) {
+    entry.lastSessionAt = raw.lastSessionAt;
+  }
+  if (dailySeconds) {
+    entry.dailySeconds = dailySeconds;
+  }
+  return entry;
+}
+
+export function formatDuration(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  if (safe === 0) return '0m';
+  const hours = Math.floor(safe / 3600);
+  const minutes = Math.floor((safe % 3600) / 60);
+  const seconds = safe % 60;
+
+  if (hours > 0) {
+    return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
+  }
+  if (minutes > 0) {
+    return seconds > 0 ? `${minutes}m ${seconds}s` : `${minutes}m`;
+  }
+  return `${seconds}s`;
+}
+
+function mergeHitbodedutStats(
+  a?: HitbodedutStats,
+  b?: HitbodedutStats,
+): HitbodedutStats | undefined {
+  const sa = sanitizeHitbodedutStats(a);
+  const sb = sanitizeHitbodedutStats(b);
+  if (!sa && !sb) return undefined;
+  if (!sa) return { ...sb!, ...(sb!.dailySeconds ? { dailySeconds: { ...sb!.dailySeconds } } : {}) };
+  if (!sb) return { ...sa, ...(sa.dailySeconds ? { dailySeconds: { ...sa.dailySeconds } } : {}) };
+
+  let mergedDaily: Record<string, number> | undefined;
+  if (sa.dailySeconds || sb.dailySeconds) {
+    const keys = Array.from(
+      new Set([
+        ...Object.keys(sa.dailySeconds ?? {}),
+        ...Object.keys(sb.dailySeconds ?? {}),
+      ]),
+    ).sort();
+    mergedDaily = {};
+    for (const key of keys) {
+      const value = Math.max(sa.dailySeconds?.[key] ?? 0, sb.dailySeconds?.[key] ?? 0);
+      if (value > 0) mergedDaily[key] = value;
+    }
+    if (Object.keys(mergedDaily).length === 0) mergedDaily = undefined;
+  }
+
+  const dailySum = mergedDaily
+    ? Object.values(mergedDaily).reduce((acc, v) => acc + v, 0)
+    : 0;
+  const totalSeconds = Math.max(sa.totalSeconds, sb.totalSeconds, dailySum);
+  const sessions = Math.max(sa.sessions, sb.sessions);
+  const aTime = sa.lastSessionAt ? Date.parse(sa.lastSessionAt) : NaN;
+  const bTime = sb.lastSessionAt ? Date.parse(sb.lastSessionAt) : NaN;
+
+  let lastSessionAt: string | undefined;
+  if (!Number.isNaN(aTime) && !Number.isNaN(bTime)) {
+    lastSessionAt = bTime >= aTime ? sb.lastSessionAt : sa.lastSessionAt;
+  } else {
+    lastSessionAt = sb.lastSessionAt ?? sa.lastSessionAt;
+  }
+
+  return {
+    totalSeconds,
+    sessions,
+    ...(lastSessionAt ? { lastSessionAt } : {}),
+    ...(mergedDaily ? { dailySeconds: mergedDaily } : {}),
+  };
+}
+
 export function createBackupPayload(current: CurrentUserData): EasySiddurBackup {
+  const hitbodedutStats = sanitizeHitbodedutStats(current.gameStats.hitbodedutStats);
   return {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
@@ -227,6 +341,7 @@ export function createBackupPayload(current: CurrentUserData): EasySiddurBackup 
           current.flashcardProgress,
         ),
         studiedStations: normalizeStudiedStations(current.gameStats.studiedStations),
+        ...(hitbodedutStats ? { hitbodedutStats } : {}),
       },
     },
   };
@@ -332,6 +447,7 @@ export function parseBackupJson(rawText: string): ParseBackupResult {
 
   let studyDays: string[] = [];
   let studiedStations: string[] = [];
+  let hitbodedutStats: HitbodedutStats | undefined;
   if (hasGameStats) {
     if (!isPlainObject(container.gameStats) || !Array.isArray(container.gameStats.studyDays)) {
       return { ok: false, error: 'Backup gameStats.studyDays section is invalid.' };
@@ -340,6 +456,7 @@ export function parseBackupJson(rawText: string): ParseBackupResult {
       container.gameStats.studyDays.filter((item): item is string => typeof item === 'string'),
     );
     studiedStations = normalizeStudiedStations(container.gameStats.studiedStations);
+    hitbodedutStats = sanitizeHitbodedutStats(container.gameStats.hitbodedutStats);
   }
 
   const normalizedProgress = hasFlashcardProgress
@@ -358,7 +475,11 @@ export function parseBackupJson(rawText: string): ParseBackupResult {
       hasSettings,
       flashcardProgress: normalizedProgress,
       hasFlashcardProgress,
-      gameStats: { studyDays, studiedStations },
+      gameStats: {
+        studyDays,
+        studiedStations,
+        ...(hitbodedutStats ? { hitbodedutStats } : {}),
+      },
       hasGameStats,
       cardCount: cardValues.length,
       masteredCount,
@@ -507,12 +628,24 @@ export function getMergePreviewStats(
     incoming.flashcardProgress,
   );
   const addedStudyDays = incomingDays.filter((day) => !currentDaySet.has(day)).length;
+  const currentHitbodedut = sanitizeHitbodedutStats(current.gameStats.hitbodedutStats);
+  const incomingHitbodedut = sanitizeHitbodedutStats(incoming.gameStats.hitbodedutStats);
+  const addedHitbodedutSeconds = Math.max(
+    0,
+    (incomingHitbodedut?.totalSeconds ?? 0) - (currentHitbodedut?.totalSeconds ?? 0),
+  );
+  const addedHitbodedutSessions = Math.max(
+    0,
+    (incomingHitbodedut?.sessions ?? 0) - (currentHitbodedut?.sessions ?? 0),
+  );
 
   return {
     addedCards,
     updatedCards,
     keptCards,
     addedStudyDays,
+    addedHitbodedutSeconds,
+    addedHitbodedutSessions,
   };
 }
 
@@ -523,6 +656,8 @@ export function applyBackupImport(
   applySettings = true,
 ): CurrentUserData {
   if (mode === 'replace') {
+    const incomingHitbodedut = sanitizeHitbodedutStats(incoming.gameStats.hitbodedutStats);
+    const currentHitbodedut = sanitizeHitbodedutStats(current.gameStats.hitbodedutStats);
     return {
       settings:
         applySettings && incoming.hasSettings
@@ -535,10 +670,12 @@ export function applyBackupImport(
         ? {
             studyDays: [...incoming.gameStats.studyDays],
             studiedStations: [...(incoming.gameStats.studiedStations ?? [])],
+            ...(incomingHitbodedut ? { hitbodedutStats: incomingHitbodedut } : {}),
           }
         : {
             studyDays: [...current.gameStats.studyDays],
             studiedStations: [...(current.gameStats.studiedStations ?? [])],
+            ...(currentHitbodedut ? { hitbodedutStats: currentHitbodedut } : {}),
           },
     };
   }
@@ -559,6 +696,10 @@ export function applyBackupImport(
     ...(current.gameStats.studiedStations ?? []),
     ...(incoming.gameStats.studiedStations ?? []),
   ]);
+  const mergedHitbodedut = mergeHitbodedutStats(
+    current.gameStats.hitbodedutStats,
+    incoming.gameStats.hitbodedutStats,
+  );
 
   return {
     settings:
@@ -569,6 +710,7 @@ export function applyBackupImport(
     gameStats: {
       studyDays: mergedStudyDays,
       studiedStations: mergedStudiedStations,
+      ...(mergedHitbodedut ? { hitbodedutStats: mergedHitbodedut } : {}),
     },
   };
 }

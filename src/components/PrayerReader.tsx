@@ -1,4 +1,4 @@
-import { GraduationCap, Info, ListOrdered, Network, Sparkles, X } from 'lucide-react';
+import { Info, Network, Sparkles, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { AshreiSourceKey } from '../data/ashreiVisualization';
 import { getNusachMeta } from '../data/metadata';
@@ -13,12 +13,21 @@ import type {
 } from '../types/prayer';
 import { isConditionActive } from '../utils/conditions';
 import { formatHebrew } from '../utils/hebrew';
+import {
+  AleinuOneGraphic,
+  AleinuPauseDivider,
+  AleinuPostureCue,
+  AleinuSourceModal,
+  AleinuWitnessGraphic,
+  getAleinuWordHighlight,
+  renderAleinuHebrewWord,
+  type AleinuSourceKey,
+} from './AleinuKavana';
 import { AmidahOptionsBar } from './AmidahOptionsBar';
 import ShemaKavana from './ShemaKavana';
 import { SourcesFooter } from './SourcesFooter';
 import {
   ASHREI_VERSE_MAP,
-  AshreiAlphabetRibbon,
   AshreiNunBridge,
   AshreiSourcesModal,
   AshreiVisualizeIntro,
@@ -31,8 +40,6 @@ interface PrayerReaderProps {
   onClearScrollTarget?: () => void;
   onChangeSeason: (season: SeasonOption) => void;
   onChangeSpecialDay: (day: SpecialDay) => void;
-  onOpenStudy?: () => void;
-  onOpenAmidahOrder?: () => void;
   shemaKavana?: boolean;
   onToggleShemaKavana?: () => void;
   isShemaCosmic?: boolean;
@@ -41,6 +48,8 @@ interface PrayerReaderProps {
   onShemaScrollPastChange?: (scrolledPast: boolean) => void;
   ashreiVisualize?: boolean;
   onToggleAshreiVisualize?: () => void;
+  aleinuKavana?: boolean;
+  onToggleAleinuKavana?: () => void;
 }
 
 const FONT_CLASS: Record<HebrewFont, string> = {
@@ -98,8 +107,6 @@ export function PrayerReader({
   onClearScrollTarget,
   onChangeSeason,
   onChangeSpecialDay,
-  onOpenStudy,
-  onOpenAmidahOrder,
   shemaKavana = false,
   onToggleShemaKavana,
   isShemaCosmic = false,
@@ -108,6 +115,8 @@ export function PrayerReader({
   onShemaScrollPastChange,
   ashreiVisualize = false,
   onToggleAshreiVisualize,
+  aleinuKavana = false,
+  onToggleAleinuKavana,
 }: PrayerReaderProps) {
   const nusachMeta = getNusachMeta(prayer.nusach);
   const fontClass = FONT_CLASS[settings.hebrewFont];
@@ -122,8 +131,10 @@ export function PrayerReader({
   const [selectedWord, setSelectedWord] = useState<WordToken | null>(null);
   const [ashreiKavanaHints, setAshreiKavanaHints] = useState(true);
   const [ashreiSourceModal, setAshreiSourceModal] = useState<AshreiSourceKey | null>(null);
+  const [aleinuSourceModal, setAleinuSourceModal] = useState<AleinuSourceKey | null>(null);
 
   const isAshreiVisual = prayer.id === 'ashrei' && ashreiVisualize;
+  const isAleinuVisual = prayer.id === 'aleinu' && aleinuKavana;
   const jumpToElement = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
@@ -175,12 +186,12 @@ export function PrayerReader({
       const top = veahavtaEl.getBoundingClientRect().top;
 
       // Hysteresis thresholds prevent flicker if a user pauses near the boundary:
-      // fade out once Ve'ahavta enters the upper-middle zone (<= 55% vh),
-      // and restore cosmic mode only when scrolling back up so Ve'ahavta drops below 72% vh.
+      // fade out once Ve'ahavta reaches 25% up from the bottom (top <= 75% vh),
+      // and restore cosmic mode when scrolling back up so Ve'ahavta drops below 12% from the bottom (top >= 88% vh).
       let nextPast = lastPast ?? false;
-      if (!nextPast && top <= vh * 0.55) {
+      if (!nextPast && top <= vh * 0.75) {
         nextPast = true;
-      } else if (nextPast && top >= vh * 0.72) {
+      } else if (nextPast && top >= vh * 0.88) {
         nextPast = false;
       }
 
@@ -259,38 +270,6 @@ export function PrayerReader({
           </div>
         </div>
 
-        {/* Amidah Study & Order Game quick links */}
-        {prayer.id === 'amidah' && (onOpenStudy || onOpenAmidahOrder) && (
-          <div className="no-print mt-4 flex flex-wrap items-center gap-2">
-            {onOpenStudy && (
-              <a
-                href="/study/amidah"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onOpenStudy();
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-ink-900 dark:bg-brass-500 px-3.5 py-2 text-xs font-semibold text-parchment-50 dark:text-[#1C1A17] shadow-sm hover:opacity-90 transition-opacity"
-              >
-                <GraduationCap className="h-3.5 w-3.5 shrink-0" />
-                <span>Study</span>
-              </a>
-            )}
-            {onOpenAmidahOrder && (
-              <a
-                href="/game/amidah-order"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onOpenAmidahOrder();
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-parchment-300 dark:border-white/15 bg-white dark:bg-[#1C1A17] px-3.5 py-2 text-xs font-semibold text-ink-800 dark:text-[#F1ECE2] shadow-sm hover:bg-parchment-100 dark:hover:bg-white/10 transition-colors"
-              >
-                <ListOrdered className="h-3.5 w-3.5 text-brass-600 dark:text-[#E2B869] shrink-0" />
-                <span>Check Order</span>
-              </a>
-            )}
-          </div>
-        )}
-
         {/* Shema Kabbalah Mode toggle */}
         {prayer.id === 'shema' && onToggleShemaKavana && (
           <div className="no-print mt-4 flex flex-wrap items-center gap-2">
@@ -347,6 +326,25 @@ export function PrayerReader({
               tabIndex={ashreiVisualize ? 0 : -1}
             >
               Kavana Hints: {ashreiKavanaHints ? 'On' : 'Off'}
+            </button>
+          </div>
+        )}
+
+        {/* Aleinu Visualize Mode toggle (mirrors Ashrei inline cues) */}
+        {prayer.id === 'aleinu' && onToggleAleinuKavana && (
+          <div className="no-print mt-4 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              aria-pressed={aleinuKavana}
+              onClick={onToggleAleinuKavana}
+              className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold shadow-sm transition-all duration-300 ${
+                aleinuKavana
+                  ? 'border-brass-500/60 bg-brass-500/15 text-ink-900 dark:text-[#F6F2EA] hover:bg-brass-500/20'
+                  : 'border-parchment-300 dark:border-white/15 bg-white dark:bg-[#1C1A17] text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
+              }`}
+            >
+              <Network className="h-3.5 w-3.5 text-brass-600 dark:text-[#E2B869] shrink-0" />
+              <span>Visualize Mode: {aleinuKavana ? 'On' : 'Off'}</span>
             </button>
           </div>
         )}
@@ -455,14 +453,6 @@ export function PrayerReader({
                   </div>
                 </div>
 
-                {prayer.id === 'ashrei' && section.id === 'ashrei-psalm-145' && (
-                  <AshreiAlphabetRibbon
-                    open={isAshreiVisual}
-                    onJumpToId={jumpToElement}
-                    onOpenSources={setAshreiSourceModal}
-                  />
-                )}
-
                 {showShemaKavanaCard && (
                   <div className="no-print">
                     <ShemaKavana
@@ -496,6 +486,9 @@ export function PrayerReader({
 
                     return (
                       <div key={segment.id}>
+                        {isAleinuVisual && segment.id === 'aleinu-5' && (
+                          <AleinuPauseDivider onClick={() => setAleinuSourceModal('pause')} />
+                        )}
                         {prayer.id === 'ashrei' && ashreiVerse?.verseNum === 14 && (
                           <AshreiNunBridge
                             open={isAshreiVisual}
@@ -554,6 +547,19 @@ export function PrayerReader({
                             </div>
                           )}
 
+                          {isAleinuVisual && segment.id === 'aleinu-1' && (
+                            <AleinuPostureCue
+                              kind="stand"
+                              onOpenSource={() => setAleinuSourceModal('stand')}
+                            />
+                          )}
+                          {isAleinuVisual && segment.id === 'aleinu-5' && (
+                            <AleinuPostureCue
+                              kind="bow"
+                              onOpenSource={() => setAleinuSourceModal('bow')}
+                            />
+                          )}
+
                           <div className="flex items-start gap-3">
                             <div className="min-w-0 flex-1">
                     {settings.displayMode === 'sentence' ? (
@@ -572,18 +578,24 @@ export function PrayerReader({
                                 ashreiVerse !== undefined &&
                                 ((ashreiVerse.verseNum === 1 && idx === 2) ||
                                   (ashreiVerse.verseNum > 1 && idx === 0));
+                              const aleinuHighlight = isAleinuVisual
+                                ? getAleinuWordHighlight(segment.id, idx, segment.words.length)
+                                : null;
                               return (
                                 <span key={`${segment.id}-w-${idx}`}>
                                   <button
                                     type="button"
                                     onClick={() => setSelectedWord(word)}
-                                    className={`inline cursor-pointer appearance-none bg-transparent p-0 m-0 border-0 font-inherit focus:outline-none transition-colors duration-500 ease-in-out ${
+                                    className={`inline cursor-pointer appearance-none bg-transparent p-0 m-0 border-0 font-inherit focus:outline-none transition-colors duration-700 ease-in-out ${
                                       isLeadWord
                                         ? 'text-brass-600 dark:text-[#E2B869] font-semibold'
                                         : 'text-inherit'
                                     }`}
                                   >
-                                    {formatHebrew(word.he, settings.showNikud)}
+                                    {renderAleinuHebrewWord(
+                                      formatHebrew(word.he, settings.showNikud),
+                                      aleinuHighlight,
+                                    )}
                                   </button>
                                   {idx < segment.words.length - 1 ? ' ' : ''}
                                 </span>
@@ -631,12 +643,15 @@ export function PrayerReader({
                               ashreiVerse !== undefined &&
                               ((ashreiVerse.verseNum === 1 && idx === 2) ||
                                 (ashreiVerse.verseNum > 1 && idx === 0));
+                            const aleinuHighlight = isAleinuVisual
+                              ? getAleinuWordHighlight(segment.id, idx, segment.words.length)
+                              : null;
                             return (
                               <button
                                 type="button"
                                 key={`${segment.id}-vw-${idx}`}
                                 onClick={() => setSelectedWord(word)}
-                                className={`cursor-pointer flex flex-col items-center text-center rounded-xl border px-3 py-2 min-w-[4.25rem] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors duration-500 ease-in-out ${
+                                className={`cursor-pointer flex flex-col items-center text-center rounded-xl border px-3 py-2 min-w-[4.25rem] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors duration-700 ease-in-out ${
                                   isCosmic
                                     ? 'border-[#2E3459]/70 bg-[#15182B]/75'
                                     : isLeadWord
@@ -646,7 +661,7 @@ export function PrayerReader({
                               >
                                 {settings.showHebrew && (
                                   <span
-                                    className={`hebrew-text ${fontClass} ${vocabHeSize} transition-colors duration-500 ease-in-out ${
+                                    className={`hebrew-text ${fontClass} ${vocabHeSize} transition-colors duration-700 ease-in-out ${
                                       isCosmic
                                         ? 'text-[#FAF6EE]'
                                         : isLeadWord
@@ -655,7 +670,10 @@ export function PrayerReader({
                                     }`}
                                     lang="he"
                                   >
-                                    {formatHebrew(word.he, settings.showNikud)}
+                                    {renderAleinuHebrewWord(
+                                      formatHebrew(word.he, settings.showNikud),
+                                      aleinuHighlight,
+                                    )}
                                   </span>
                                 )}
 
@@ -716,9 +734,15 @@ export function PrayerReader({
                                         : 'text-ink-500 dark:text-white/55 italic'
                                     }`}
                                   >
-                                    {isAshreiFocusPe
-                                      ? 'Kavana: Pause 2 seconds — “God personally opens His hand and provides for every living thing, including me.”'
-                                      : ashreiVerse.kavana}
+                                    {ashreiVerse.kavana}{' '}
+                                    <a
+                                      href={ashreiVerse.sourceUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="not-italic font-normal text-[10px] sm:text-[11px] text-ink-400 dark:text-white/40 hover:text-brass-600 dark:hover:text-[#E2B869] underline decoration-parchment-300 dark:decoration-white/20 underline-offset-2 whitespace-nowrap"
+                                    >
+                                      ({ashreiVerse.sourceLabel})
+                                    </a>
                                   </p>
                                 </div>
                               </div>
@@ -751,6 +775,18 @@ export function PrayerReader({
                               </div>
                             )}
                           </div>
+                          {isAleinuVisual && segment.id === 'aleinu-8' && (
+                            <AleinuWitnessGraphic
+                              showNikud={settings.showNikud}
+                              hebrewFontClass={fontClass}
+                              onOpenSource={() => setAleinuSourceModal('letters')}
+                            />
+                          )}
+                          {isAleinuVisual && segment.id === 'alken-8' && (
+                            <AleinuOneGraphic
+                              onOpenZechariah={() => setAleinuSourceModal('zechariah')}
+                            />
+                          )}
                         </article>
                       </div>
                     );
@@ -826,6 +862,11 @@ export function PrayerReader({
       <AshreiSourcesModal
         sourceKey={ashreiSourceModal}
         onClose={() => setAshreiSourceModal(null)}
+      />
+
+      <AleinuSourceModal
+        sourceKey={aleinuSourceModal}
+        onClose={() => setAleinuSourceModal(null)}
       />
     </main>
   );

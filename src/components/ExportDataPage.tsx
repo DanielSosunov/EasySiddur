@@ -19,6 +19,7 @@ import type { ReaderSettings } from '../types/prayer';
 import {
   applyBackupImport,
   createBackupPayload,
+  formatDuration,
   getBackupFilename,
   getMergePreviewStats,
   parseBackupJson,
@@ -91,6 +92,8 @@ export function ExportDataPage({
     () => currentCards.filter((c) => c.interval >= 7).length,
     [currentCards],
   );
+  const currentHitbodedut = gameStats.hitbodedutStats ?? { totalSeconds: 0, sessions: 0 };
+  const incomingHitbodedut = parsedBackup?.gameStats.hitbodedutStats;
 
   const mergePreview = useMemo(() => {
     if (!parsedBackup) return null;
@@ -179,21 +182,28 @@ export function ExportDataPage({
     onImportData(next);
 
     if (importMode === 'replace') {
+      const prayerPart = incomingHitbodedut
+        ? `, ${formatDuration(incomingHitbodedut.totalSeconds)} personal prayer`
+        : '';
       setImportSuccess(
         `Replaced data from backup: ${parsedBackup.cardCount} ${
           parsedBackup.cardCount === 1 ? 'card' : 'cards'
         }, ${parsedBackup.studyDayCount} study ${
           parsedBackup.studyDayCount === 1 ? 'day' : 'days'
-        }${shouldApplySettings ? ', and reader settings applied' : ''}.`,
+        }${prayerPart}${shouldApplySettings ? ', and reader settings applied' : ''}.`,
       );
     } else {
       const stats = mergePreview ?? getMergePreviewStats(currentData, parsedBackup);
+      const prayerPart =
+        stats.addedHitbodedutSeconds > 0
+          ? `, +${formatDuration(stats.addedHitbodedutSeconds)} personal prayer`
+          : '';
       setImportSuccess(
         `Merged backup: +${stats.addedCards} new ${
           stats.addedCards === 1 ? 'card' : 'cards'
         }, ${stats.updatedCards} updated, +${stats.addedStudyDays} study ${
           stats.addedStudyDays === 1 ? 'day' : 'days'
-        }${shouldApplySettings ? ', and reader settings applied' : ' (existing settings kept)'}.`,
+        }${prayerPart}${shouldApplySettings ? ', and reader settings applied' : ' (existing settings kept)'}.`,
       );
     }
 
@@ -227,7 +237,7 @@ export function ExportDataPage({
       </div>
 
       {/* Current Device Snapshot */}
-      <div className="mb-5 grid gap-2.5 sm:grid-cols-3">
+      <div className="mb-5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] px-3.5 py-2.5">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-white/50">
             Study Progress
@@ -255,6 +265,19 @@ export function ExportDataPage({
 
         <div className="rounded-xl border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] px-3.5 py-2.5">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-white/50">
+            Personal Prayer
+          </div>
+          <div className="mt-0.5 text-sm font-bold text-ink-900 dark:text-[#F1ECE2]">
+            {formatDuration(currentHitbodedut.totalSeconds)}
+          </div>
+          <div className="text-xs text-ink-500 dark:text-white/55">
+            {currentHitbodedut.sessions} completed{' '}
+            {currentHitbodedut.sessions === 1 ? 'session' : 'sessions'}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] px-3.5 py-2.5">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-white/50">
             Current Settings
           </div>
           <div className="mt-0.5 text-sm font-bold text-ink-900 dark:text-[#F1ECE2] truncate">
@@ -275,8 +298,8 @@ export function ExportDataPage({
                 Export Data
               </h2>
               <p className="text-xs sm:text-sm text-ink-500 dark:text-white/60 mt-1">
-                Save a local backup file containing all flashcard progress, study days, and
-                reader settings. Everything stays private on your device.
+                Save a local backup file containing all flashcard progress, study days, personal
+                prayer timer stats, and reader settings. Everything stays private on your device.
               </p>
             </div>
           </div>
@@ -456,7 +479,7 @@ export function ExportDataPage({
                 </button>
               </div>
 
-              <div className="grid gap-2 sm:grid-cols-3 text-xs">
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 text-xs">
                 <div className="rounded-lg bg-white dark:bg-[#1C1A17] border border-parchment-200 dark:border-white/10 px-3 py-2">
                   <div className="text-[10px] uppercase tracking-wider text-ink-500 dark:text-white/50 font-semibold">
                     Flashcards
@@ -472,6 +495,16 @@ export function ExportDataPage({
                   <div className="font-bold text-ink-900 dark:text-[#F1ECE2] mt-0.5">
                     {parsedBackup.studyDayCount}{' '}
                     {parsedBackup.studyDayCount === 1 ? 'day' : 'days'}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-white dark:bg-[#1C1A17] border border-parchment-200 dark:border-white/10 px-3 py-2">
+                  <div className="text-[10px] uppercase tracking-wider text-ink-500 dark:text-white/50 font-semibold">
+                    Personal Prayer
+                  </div>
+                  <div className="font-bold text-ink-900 dark:text-[#F1ECE2] mt-0.5">
+                    {incomingHitbodedut
+                      ? `${formatDuration(incomingHitbodedut.totalSeconds)} (${incomingHitbodedut.sessions})`
+                      : 'Not included'}
                   </div>
                 </div>
                 <div className="rounded-lg bg-white dark:bg-[#1C1A17] border border-parchment-200 dark:border-white/10 px-3 py-2">
@@ -559,6 +592,14 @@ export function ExportDataPage({
                       +{mergePreview.addedStudyDays} study{' '}
                       {mergePreview.addedStudyDays === 1 ? 'day' : 'days'}
                     </span>
+                    {mergePreview.addedHitbodedutSeconds > 0 && (
+                      <>
+                        ,{' '}
+                        <span className="font-semibold text-ink-900 dark:text-[#F1ECE2]">
+                          +{formatDuration(mergePreview.addedHitbodedutSeconds)} personal prayer
+                        </span>
+                      </>
+                    )}
                     .
                   </div>
 
@@ -581,7 +622,9 @@ export function ExportDataPage({
                   <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                   <span>
                     Replacing will overwrite your current {currentCards.length} tracked cards,{' '}
-                    {streakSummary.totalStudyDays} study days, and settings on this device.
+                    {streakSummary.totalStudyDays} study days,{' '}
+                    {formatDuration(currentHitbodedut.totalSeconds)} personal prayer time, and
+                    settings on this device.
                   </span>
                 </div>
               )}

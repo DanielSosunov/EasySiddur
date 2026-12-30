@@ -8,9 +8,7 @@ import {
   Flame,
   GraduationCap,
   Info,
-  LayoutGrid,
   Lock,
-  Map as MapIcon,
   Share2,
   Sparkles,
   Trophy,
@@ -31,6 +29,7 @@ import {
 } from '../utils/flashcards';
 import { formatHebrew } from '../utils/hebrew';
 import type { StreakSummary } from '../utils/studyStreak';
+import { AmidahOrderGame } from './AmidahOrderGame';
 import type { ShareMilestone } from './ShareStoryModal';
 
 interface AmidahGameProps {
@@ -68,7 +67,7 @@ interface SectionGroupDef {
 }
 
 type ProgressFilter = 'all' | 'needs-study' | 'due' | 'mastered';
-type ViewMode = 'map' | 'list';
+type ViewMode = 'map' | 'list' | 'order';
 type LabelSide = 'left' | 'right' | 'top' | 'bottom';
 
 interface MapPoint {
@@ -942,8 +941,7 @@ export function AmidahGame({
   progressMap,
   studiedStations = [],
   streakSummary,
-  viewMode: controlledViewMode,
-  onChangeViewMode,
+  viewMode = 'map',
   onStudySection,
   onReadSection,
   onShareMilestone,
@@ -953,12 +951,6 @@ export function AmidahGame({
       ? window.matchMedia(DESKTOP_BREAKPOINT_QUERY).matches
       : false,
   );
-  const [internalViewMode, setInternalViewMode] = useState<ViewMode>('map');
-  const viewMode = controlledViewMode ?? internalViewMode;
-  const setViewMode = (mode: ViewMode) => {
-    setInternalViewMode(mode);
-    onChangeViewMode?.(mode);
-  };
   const [animationsEnabled, setAnimationsEnabled] = useLocalStorage<boolean>(
     'siddur-learner-amidah-animations-v1',
     true,
@@ -1539,56 +1531,31 @@ export function AmidahGame({
   return (
     <main
       className={`w-full min-w-0 mx-auto max-w-5xl px-3 sm:px-4 pb-20 ${
-        viewMode === 'map' ? 'pt-1 sm:pt-2' : 'py-4 sm:py-6'
+        viewMode === 'map' || viewMode === 'order' ? 'pt-1 sm:pt-2' : 'py-4 sm:py-6'
       }`}
     >
       {/* Full Summary Hero — only shown in List mode so Map starts right at the top */}
       {viewMode === 'list' && (
         <section className="rounded-2xl border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] p-5 sm:p-6 shadow-sm mb-5">
-          {/* Top Bar Inside Card: Map | List Toggle + Rank Badge */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-4 border-b border-parchment-200/80 dark:border-white/10">
-            <div
-              role="group"
-              aria-label="View mode"
-              className="inline-flex items-center gap-0.5 rounded-lg border border-parchment-200 dark:border-white/15 bg-parchment-50 dark:bg-white/[0.04] p-0.5"
-            >
-              <button
-                type="button"
-                onClick={() => setViewMode('map')}
-                className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold text-ink-600 dark:text-white/75 hover:bg-white dark:hover:bg-white/10 transition-colors"
-              >
-                <MapIcon className="h-3.5 w-3.5" />
-                <span>Map</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('list')}
-                className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-[#1C1A17] shadow-sm transition-colors"
-              >
-                <LayoutGrid className="h-3.5 w-3.5" />
-                <span>List</span>
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowLevelsModal(true)}
-              aria-label="View levels and progression"
-              className="inline-flex items-center gap-1.5 rounded-full bg-brass-500/12 text-brass-600 dark:text-[#E2B869] px-2.5 py-1 text-xs font-semibold hover:bg-brass-500/20 transition-colors"
-            >
-              <Trophy className="h-3.5 w-3.5" />
-              <span>
-                Lv.{level} · {rankLabel}
-              </span>
-              <Info className="h-3 w-3 opacity-75" />
-            </button>
-          </div>
-
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0 flex-1">
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-ink-900 dark:text-[#F6F2EA]">
-                Game - Amidah
-              </h1>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-ink-900 dark:text-[#F6F2EA]">
+                  Game - Amidah
+                </h1>
+                <button
+                  type="button"
+                  onClick={() => setShowLevelsModal(true)}
+                  aria-label="View levels and progression"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-brass-500/12 text-brass-600 dark:text-[#E2B869] px-2.5 py-1 text-xs font-semibold hover:bg-brass-500/20 transition-colors"
+                >
+                  <Trophy className="h-3.5 w-3.5" />
+                  <span>
+                    Lv.{level} · {rankLabel}
+                  </span>
+                  <Info className="h-3 w-3 opacity-75" />
+                </button>
+              </div>
               <p className="text-xs sm:text-sm text-ink-500 dark:text-white/60 mt-1 max-w-xl leading-relaxed">
                 Track your recall across every blessing and special-day insertion of the Amidah,
                 jump directly into focused flashcard practice, and share milestones.
@@ -1730,7 +1697,14 @@ export function AmidahGame({
         </div>
       )}
 
-      {viewMode === 'map' ? (
+      {viewMode === 'order' ? (
+        <AmidahOrderGame
+          prayer={prayer}
+          settings={settings}
+          onReadSection={onReadSection}
+          embedded
+        />
+      ) : viewMode === 'map' ? (
         <section className="space-y-4">
           {/* Illustrated RPG Parchment Map Frame */}
           <div className="rounded-2xl border border-parchment-300/90 dark:border-white/15 bg-gradient-to-b from-[#F7EEDB] via-[#FBF5E6] to-[#F3E7CC] dark:from-[#171512] dark:via-[#1B1814] dark:to-[#141210] shadow-md overflow-hidden">
