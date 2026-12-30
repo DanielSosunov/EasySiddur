@@ -141,6 +141,10 @@ export default function App() {
     'siddur-learner-aleinu-kavana-v1',
     false,
   );
+  const [amidahKavana, setAmidahKavana] = useLocalStorage<boolean>(
+    'siddur-learner-amidah-kavana-v1',
+    false,
+  );
   const [shemaScrolledPast, setShemaScrolledPast] = useState(false);
   const [shemaAnimationsOn, setShemaAnimationsOn] = useState(true);
   const [amidahViewMode, setAmidahViewMode] = useState<AmidahViewMode>(
@@ -598,6 +602,8 @@ export default function App() {
           onToggleAshreiVisualize={() => setAshreiVisualize((prev) => !prev)}
           aleinuKavana={aleinuKavana}
           onToggleAleinuKavana={() => setAleinuKavana((prev) => !prev)}
+          amidahKavana={amidahKavana}
+          onToggleAmidahKavana={() => setAmidahKavana((prev) => !prev)}
         />
       ) : activeView === 'alef-bet' ? (
         <AlefBetPage
