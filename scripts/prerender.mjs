@@ -88,29 +88,32 @@ async function prerender() {
   const { server, baseUrl } = await startStaticServer();
 
   try {
+    // Keep one page open: @sparticuz/chromium runs with --single-process, so closing the last page exits Chromium.
+    const page = await browser.newPage();
+    let pageErrors = [];
+    let consoleErrors = [];
+
+    page.on('pageerror', (err) => {
+      pageErrors.push(err?.stack || err?.message || String(err));
+    });
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text());
+      }
+    });
+    page.on('requestfailed', (req) => {
+      if (req.url().startsWith(baseUrl)) {
+        consoleErrors.push(`Request failed: ${req.url()} (${req.failure()?.errorText || 'unknown'})`);
+      }
+    });
+
     for (const route of ROUTES) {
       let html = null;
       let lastErr = null;
 
       for (let attempt = 1; attempt <= 2; attempt += 1) {
-        const page = await browser.newPage();
-        const pageErrors = [];
-        const consoleErrors = [];
-
-        page.on('pageerror', (err) => {
-          pageErrors.push(err?.stack || err?.message || String(err));
-        });
-        page.on('console', (msg) => {
-          if (msg.type() === 'error') {
-            consoleErrors.push(msg.text());
-          }
-        });
-        page.on('requestfailed', (req) => {
-          if (req.url().startsWith(baseUrl)) {
-            consoleErrors.push(`Request failed: ${req.url()} (${req.failure()?.errorText || 'unknown'})`);
-          }
-        });
-
+        pageErrors = [];
+        consoleErrors = [];
         try {
           await page.goto(`${baseUrl}${route}`, { waitUntil: 'load', timeout: 20000 });
           await page.waitForSelector('#root > *', { timeout: 20000 });
@@ -125,8 +128,6 @@ async function prerender() {
             ...(pageErrors.length ? ['\nPage errors:\n' + pageErrors.join('\n')] : []),
             ...(consoleErrors.length ? ['\nConsole errors:\n' + consoleErrors.join('\n')] : []),
           );
-        } finally {
-          await page.close().catch(() => {});
         }
       }
 
