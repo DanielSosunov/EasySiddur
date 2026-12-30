@@ -297,9 +297,11 @@ export function AmidahBowSteps({
 export function AmidahPostureBanner({
   kind,
   onOpenSource,
+  isAseretYemei = false,
 }: {
   kind: 'opening' | 'closing';
   onOpenSource: () => void;
+  isAseretYemei?: boolean;
 }) {
   const isOpen = kind === 'opening';
   const steps = isOpen
@@ -414,6 +416,12 @@ export function AmidahPostureBanner({
           </div>
         ))}
       </div>
+
+      {!isOpen && isAseretYemei && (
+        <p className="text-[11px] text-brass-600 dark:text-[#E5C17B] leading-snug border-l-2 border-brass-500/50 pl-2">
+          Ten Days of Repentance: Say “Oseh HaShalom” (“the peace”).
+        </p>
+      )}
     </div>
   );
 }

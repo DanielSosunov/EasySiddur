@@ -712,6 +712,7 @@ export function PrayerReader({
                           <div className="pt-3">
                             <AmidahPostureBanner
                               kind="closing"
+                              isAseretYemei={settings.specialDay === 'aseret-yemei'}
                               onOpenSource={() => setAmidahSourceModal('closingSteps')}
                             />
                           </div>

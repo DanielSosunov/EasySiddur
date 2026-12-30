@@ -922,7 +922,9 @@ export const AMIDAH_SECTION_KAVANA: Readonly<Record<string, AmidahSectionKavana>
     focusLine: 'Ask God to accept this prayer in place of the Temple offering it represents.',
     sourceKey: 'retzei',
     conditionalNotes: {
-      'yaaleh-veyavo': 'Ya’aleh V’yavo: Ask that our remembrance rise before God for good on this day.',
+      'rosh-chodesh': 'Ya’aleh V’yavo (Rosh Chodesh): Ask that our remembrance rise for good on this head of the month.',
+      'chol-pesach': 'Ya’aleh V’yavo (Pesach): Ask that our remembrance rise for good on this Festival of Matzot.',
+      'chol-sukkot': 'Ya’aleh V’yavo (Sukkot): Ask that our remembrance rise for good on this Festival of Sukkot.',
     },
   },
   modim: {
@@ -933,7 +935,8 @@ export const AMIDAH_SECTION_KAVANA: Readonly<Record<string, AmidahSectionKavana>
     focusLine: 'Thank Him with humility for countless daily miracles we don’t even notice.',
     sourceKey: 'modim',
     conditionalNotes: {
-      'al-hanissim': 'Al HaNissim: Give thanks for the miracles performed for our ancestors at this time.',
+      chanukah: 'Al HaNissim (Chanukah): Thank God for the Hasmonean victory and lighting the Temple lamps.',
+      purim: 'Al HaNissim (Purim): Thank God for overturning Haman’s decree in the days of Mordechai and Esther.',
       'aseret-yemei': 'Uchtov: Ask that all children of the covenant be inscribed for a good life.',
     },
   },
