@@ -88,11 +88,51 @@ async function prerender() {
   const { server, baseUrl } = await startStaticServer();
 
   try {
-    const page = await browser.newPage();
     for (const route of ROUTES) {
-      await page.goto(`${baseUrl}${route}`, { waitUntil: 'networkidle' });
-      await page.waitForSelector('#root > *', { timeout: 10000 });
-      const html = await page.content();
+      let html = null;
+      let lastErr = null;
+
+      for (let attempt = 1; attempt <= 2; attempt += 1) {
+        const page = await browser.newPage();
+        const pageErrors = [];
+        const consoleErrors = [];
+
+        page.on('pageerror', (err) => {
+          pageErrors.push(err?.stack || err?.message || String(err));
+        });
+        page.on('console', (msg) => {
+          if (msg.type() === 'error') {
+            consoleErrors.push(msg.text());
+          }
+        });
+        page.on('requestfailed', (req) => {
+          if (req.url().startsWith(baseUrl)) {
+            consoleErrors.push(`Request failed: ${req.url()} (${req.failure()?.errorText || 'unknown'})`);
+          }
+        });
+
+        try {
+          await page.goto(`${baseUrl}${route}`, { waitUntil: 'load', timeout: 20000 });
+          await page.waitForSelector('#root > *', { timeout: 20000 });
+          await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+          html = await page.content();
+          break;
+        } catch (err) {
+          lastErr = err;
+          console.error(
+            `Prerender attempt ${attempt} failed for ${route}:`,
+            err?.message || err,
+            ...(pageErrors.length ? ['\nPage errors:\n' + pageErrors.join('\n')] : []),
+            ...(consoleErrors.length ? ['\nConsole errors:\n' + consoleErrors.join('\n')] : []),
+          );
+        } finally {
+          await page.close().catch(() => {});
+        }
+      }
+
+      if (!html) {
+        throw lastErr || new Error(`Failed to pre-render ${route}`);
+      }
 
       const outDir = path.join(DIST_DIR, route.slice(1));
       fs.mkdirSync(outDir, { recursive: true });
