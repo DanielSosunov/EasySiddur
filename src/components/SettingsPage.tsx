@@ -1,6 +1,6 @@
 import { AlignRight, ArrowLeft, LayoutGrid, Moon, Printer, RotateCcw, Sun } from 'lucide-react';
 import { useState } from 'react';
-import type { HebrewFont, ReaderSettings, TextScale } from '../types/prayer';
+import type { BetRafePronunciation, HebrewFont, ReaderSettings, TextScale } from '../types/prayer';
 
 interface SettingsPageProps {
   settings: ReaderSettings;
@@ -16,6 +16,26 @@ const FONT_OPTIONS: { id: HebrewFont; label: string; className: string; desc: st
   { id: 'frank', label: 'Frank Ruhl', className: 'font-he-frank', desc: 'Classic siddur serif' },
   { id: 'noto', label: 'Noto Serif', className: 'font-he-noto', desc: 'Crisp wide vowels' },
   { id: 'heebo', label: 'Heebo', className: 'font-he-heebo', desc: 'Clean modern sans' },
+];
+
+const PRONUNCIATION_OPTIONS: {
+  id: BetRafePronunciation;
+  preview: string;
+  label: string;
+  desc: string;
+}[] = [
+  {
+    id: 'v',
+    preview: 'av-ra-HAM',
+    label: 'V (Standard)',
+    desc: 'Standard Sephardic, Israeli, Caucasian, Persian, Bukhari, and Georgian',
+  },
+  {
+    id: 'b',
+    preview: 'ab-ra-HAM',
+    label: 'B (Syrian / Iraqi)',
+    desc: 'Traditional Syrian (Halabi/Shami) and Iraqi (Bavli) pronunciation',
+  },
 ];
 
 const SCALE_OPTIONS: { id: TextScale; label: string }[] = [
@@ -188,6 +208,45 @@ export function SettingsPage({
                 <div className={`hebrew-text text-base leading-snug ${font.className}`}>שָׁלוֹם</div>
                 <div className="text-[10px] text-ink-500 dark:text-white/55 mt-0.5 truncate">
                   {font.label}
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Soft Bet Pronunciation (v vs b) */}
+        <div>
+          <div className="flex flex-wrap items-baseline justify-between gap-1 mb-2">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-white/50">
+              Pronunciation (Soft <span className="font-he-frank text-xs">ב</span>)
+            </div>
+            {!settings.showTranslit && (
+              <span className="text-[10px] text-ink-500/80 dark:text-white/40">
+                Enable Translit to select this option
+              </span>
+            )}
+          </div>
+          <div className={`grid grid-cols-2 gap-1.5 ${!settings.showTranslit ? 'opacity-45' : ''}`}>
+            {PRONUNCIATION_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                disabled={!settings.showTranslit}
+                onClick={() => onUpdate({ betRafePronunciation: opt.id })}
+                title={settings.showTranslit ? opt.desc : 'Enable Translit to select pronunciation'}
+                className={`rounded-lg border px-2 py-1.5 text-center transition-all ${
+                  !settings.showTranslit ? 'cursor-not-allowed' : ''
+                } ${
+                  (settings.betRafePronunciation ?? 'v') === opt.id
+                    ? 'border-brass-500 bg-brass-500/10 text-ink-900 dark:text-white'
+                    : 'border-parchment-200 dark:border-white/15 hover:bg-parchment-100 dark:hover:bg-white/5'
+                }`}
+              >
+                <div className="font-translit text-sm font-medium leading-snug text-brass-600 dark:text-[#E2B869]">
+                  {opt.preview}
+                </div>
+                <div className="text-[10px] text-ink-500 dark:text-white/55 mt-0.5 truncate">
+                  {opt.label}
                 </div>
               </button>
             ))}

@@ -703,6 +703,7 @@ export default function App() {
           gameStats={gameStats}
           flashcardProgress={flashcardProgress}
           streakSummary={streakSummary}
+          betRafePronunciation={settings.betRafePronunciation ?? 'v'}
           onDeleteAmidahEntry={deleteAmidahTimeEntry}
           onResetAmidahStats={resetAmidahTimerStats}
           onResetHitbodedutStats={resetHitbodedutStats}

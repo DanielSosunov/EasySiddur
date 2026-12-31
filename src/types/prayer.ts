@@ -6,6 +6,8 @@ export type DisplayMode = 'sentence' | 'vocab';
 
 export type HebrewFont = 'frank' | 'noto' | 'heebo';
 
+export type BetRafePronunciation = 'v' | 'b';
+
 export type TextScale = 'sm' | 'md' | 'lg' | 'xl';
 
 export type SeasonOption = 'summer' | 'winter';
@@ -116,6 +118,7 @@ export interface ReaderSettings {
   showTranslit: boolean;
   showEnglish: boolean;
   showNikud: boolean;
+  betRafePronunciation: BetRafePronunciation;
   displayMode: DisplayMode;
   hebrewFont: HebrewFont;
   textScale: TextScale;

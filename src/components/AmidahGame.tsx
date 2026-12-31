@@ -27,7 +27,7 @@ import {
   INSERTION_FILTER_PREFIX,
   type SectionStudyStats,
 } from '../utils/flashcards';
-import { formatHebrew } from '../utils/hebrew';
+import { formatHebrew, formatLabelTranslit } from '../utils/hebrew';
 import type { StreakSummary } from '../utils/studyStreak';
 import { AmidahOrderGame } from './AmidahOrderGame';
 import type { ShareMilestone } from './ShareStoryModal';
@@ -982,6 +982,7 @@ export function AmidahGame({
   const activeNodeLayouts = isDesktop ? DESKTOP_NODE_LAYOUTS : MOBILE_NODE_LAYOUTS;
   const activeAmbientMotes = isDesktop ? DESKTOP_AMBIENT_MOTES : MOBILE_AMBIENT_MOTES;
 
+  const betMode = settings.betRafePronunciation ?? 'v';
   const fontClass = FONT_CLASS[settings.hebrewFont];
 
   const weekdaySections = useMemo(() => getWeekdaySections(prayer), [prayer]);
@@ -990,7 +991,7 @@ export function AmidahGame({
     const map = new Map<string, string>();
     for (const group of SECTION_GROUPS) {
       for (const id of group.sectionIds) {
-        map.set(id, group.title);
+        map.set(id, formatLabelTranslit(group.title, betMode));
       }
     }
     return map;
@@ -1013,15 +1014,15 @@ export function AmidahGame({
         id: section.id,
         studyId: section.id,
         readSectionId: section.id,
-        titleEn: section.titleEn,
-        shortLabel: section.shortLabel ?? section.titleEn,
+        titleEn: formatLabelTranslit(section.titleEn, betMode),
+        shortLabel: formatLabelTranslit(section.shortLabel ?? section.titleEn, betMode),
         titleHe: section.titleHe,
         groupTitle: groupTitleBySectionId.get(section.id) ?? 'Weekday Amidah',
         isInsertion: false,
         stats,
       };
     });
-  }, [prayer, weekdaySections, progressMap, groupTitleBySectionId, studiedStationSet]);
+  }, [prayer, weekdaySections, progressMap, groupTitleBySectionId, studiedStationSet, betMode]);
 
   const insertionPieces = useMemo<AmidahPiece[]>(() => {
     return getAvailableInsertionOptions(prayer)
@@ -1040,8 +1041,8 @@ export function AmidahGame({
           studyId: opt.id,
           readSectionId: info.sectionIds[0] ?? 'amidah-opening',
           specialDay: day,
-          titleEn: opt.label,
-          shortLabel: opt.label,
+          titleEn: formatLabelTranslit(opt.label, betMode),
+          shortLabel: formatLabelTranslit(opt.label, betMode),
           titleHe: info.previewHe,
           subtitle: info.locationLabel,
           groupTitle: 'Insertion · Special Day',
@@ -1049,7 +1050,7 @@ export function AmidahGame({
           stats,
         };
       });
-  }, [prayer, progressMap, studiedStationSet]);
+  }, [prayer, progressMap, studiedStationSet, betMode]);
 
   const allPieces = useMemo(
     () => [...weekdayPieces, ...insertionPieces],
@@ -1191,8 +1192,8 @@ export function AmidahGame({
 
       return {
         id: group.id,
-        title: group.title,
-        subtitle: group.subtitle,
+        title: formatLabelTranslit(group.title, betMode),
+        subtitle: formatLabelTranslit(group.subtitle, betMode),
         totalInGroup: items.length,
         doneInGroup,
         items: filtered,
@@ -1998,7 +1999,7 @@ export function AmidahGame({
                         letterSpacing="1.6"
                         className="fill-brass-600/90 dark:fill-[#E2B869]/85"
                       >
-                        1–3 · PRAISE (SHEVACH) · {groupProgressById.get('first-three')?.done ?? 0}/
+                        1–3 · PRAISE ({betMode === 'b' ? 'SHEBACH' : 'SHEVACH'}) · {groupProgressById.get('first-three')?.done ?? 0}/
                         {groupProgressById.get('first-three')?.total ?? 3}
                       </text>
                     </g>
@@ -2217,7 +2218,7 @@ export function AmidahGame({
                         letterSpacing="1.6"
                         className="fill-brass-600/90 dark:fill-[#E2B869]/85"
                       >
-                        1–3 · PRAISE (SHEVACH) · {groupProgressById.get('first-three')?.done ?? 0}/
+                        1–3 · PRAISE ({betMode === 'b' ? 'SHEBACH' : 'SHEVACH'}) · {groupProgressById.get('first-three')?.done ?? 0}/
                         {groupProgressById.get('first-three')?.total ?? 3}
                       </text>
                     </g>
@@ -2697,7 +2698,7 @@ export function AmidahGame({
                               : 'fill-ink-900 dark:fill-[#EFE9DD]'
                         }`}
                       >
-                        {pos.label}
+                        {formatLabelTranslit(pos.label, betMode)}
                       </text>
                     </g>
                   );

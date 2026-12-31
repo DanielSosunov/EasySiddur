@@ -36,7 +36,12 @@ import {
   scheduleCard,
   shuffleFlashcards,
 } from '../utils/flashcards';
-import { formatHebrew, stripNikud } from '../utils/hebrew';
+import {
+  formatHebrew,
+  formatLabelTranslit,
+  formatWordTranslit,
+  stripNikud,
+} from '../utils/hebrew';
 import type { ShareMilestone } from './ShareStoryModal';
 
 interface FlashcardSessionProps {
@@ -481,14 +486,22 @@ export function FlashcardSession({
       : stripNikud(activeCard.he)
     : '';
 
-  const translitText = activeCard ? activeCard.tr : '';
+  const betMode = settings.betRafePronunciation ?? 'v';
+  const translitText = activeCard
+    ? formatWordTranslit(activeCard.he, activeCard.tr, betMode)
+    : '';
 
   const triggerShare = () => {
     if (!onShareMilestone) return;
     const isInsertion = selectedSectionId.startsWith(INSERTION_FILTER_PREFIX);
-    const insertionLabel = isInsertion ? getStudyFilterLabel(prayer, selectedSectionId) : null;
+    const insertionLabel = isInsertion
+      ? formatLabelTranslit(getStudyFilterLabel(prayer, selectedSectionId) ?? '', betMode) || null
+      : null;
     const cleanSectionTitle = activeSection
-      ? activeSection.titleEn.replace(/^\d+\.\s*/, '').replace(/\s*\([^)]*\)$/, '').trim()
+      ? formatLabelTranslit(
+          activeSection.titleEn.replace(/^\d+\.\s*/, '').replace(/\s*\([^)]*\)$/, '').trim(),
+          betMode,
+        )
       : insertionLabel;
     const englishHeadline = cleanSectionTitle
       ? `Studied ${cleanSectionTitle} (${prayer.id === 'amidah' ? 'Amidah' : prayer.titleEn})`
@@ -579,14 +592,14 @@ export function FlashcardSession({
                   <optgroup label="Weekday Sections">
                     {weekdaySections.map((sec) => (
                       <option key={sec.id} value={sec.id}>
-                        {sec.shortLabel ?? sec.titleEn}
+                        {formatLabelTranslit(sec.shortLabel ?? sec.titleEn, betMode)}
                       </option>
                     ))}
                   </optgroup>
                   <optgroup label="Insertions">
                     {insertionOptions.map((opt) => (
                       <option key={opt.id} value={opt.id}>
-                        {opt.label}
+                        {formatLabelTranslit(opt.label, betMode)}
                       </option>
                     ))}
                   </optgroup>
@@ -596,7 +609,7 @@ export function FlashcardSession({
                   <option value="all">All Sections ({prayer.sections.length})</option>
                   {prayer.sections.map((sec) => (
                     <option key={sec.id} value={sec.id}>
-                      {sec.shortLabel ?? sec.titleEn}
+                      {formatLabelTranslit(sec.shortLabel ?? sec.titleEn, betMode)}
                     </option>
                   ))}
                 </>
@@ -817,7 +830,7 @@ export function FlashcardSession({
           >
             {/* Top-left section badge */}
             <span className="absolute top-4 left-4 rounded-full bg-parchment-100 dark:bg-white/10 px-2.5 py-0.5 text-[11px] font-medium text-ink-600 dark:text-white/70">
-              {activeCard.sectionTitleEn}
+              {formatLabelTranslit(activeCard.sectionTitleEn, betMode)}
             </span>
 
             {/* Top-right hint toggle */}
@@ -992,7 +1005,7 @@ export function FlashcardSession({
                   : ''}{' '}
                 for{' '}
                 <span className="font-medium text-ink-800 dark:text-white/85">
-                  {getStudyFilterLabel(prayer, selectedSectionId) ?? prayer.titleEn}
+                  {formatLabelTranslit(getStudyFilterLabel(prayer, selectedSectionId) ?? prayer.titleEn, betMode)}
                 </span>
                 . Your main spaced-repetition progress wasn&apos;t changed.
               </>
@@ -1050,7 +1063,7 @@ export function FlashcardSession({
           <p className="mt-1.5 text-sm text-ink-500 dark:text-white/60 max-w-sm">
             You&apos;ve reviewed all due words for{' '}
             <span className="font-medium text-ink-800 dark:text-white/85">
-              {getStudyFilterLabel(prayer, selectedSectionId) ?? prayer.titleEn}
+              {formatLabelTranslit(getStudyFilterLabel(prayer, selectedSectionId) ?? prayer.titleEn, betMode)}
             </span>
             . Come back later for spaced repetition, or review the full deck now.
           </p>
@@ -1214,7 +1227,7 @@ export function FlashcardSession({
                             {settings.showNikud ? card.he : stripNikud(card.he)}
                           </span>
                           <span className="text-xs font-medium text-brass-600 dark:text-[#E2B869]">
-                            {card.tr}
+                            {formatWordTranslit(card.he, card.tr, betMode)}
                           </span>
                         </div>
                         <p className="text-xs text-ink-600 dark:text-white/70 truncate">

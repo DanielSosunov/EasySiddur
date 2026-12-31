@@ -13,6 +13,7 @@ import {
   type AmidahSourceModalEntry,
 } from '../data/amidahKavana';
 import type {
+  BetRafePronunciation,
   PrayerSection,
   PrayerSegment,
   SeasonOption,
@@ -21,7 +22,7 @@ import type {
   WordToken,
 } from '../types/prayer';
 import { isConditionActive } from '../utils/conditions';
-import { formatHebrew } from '../utils/hebrew';
+import { formatHebrew, formatLabelTranslit } from '../utils/hebrew';
 import { AmidahAnimatedEmblem } from './AmidahAnimations';
 
 function SmoothCollapse({
@@ -625,12 +626,14 @@ export function AmidahBlessingCard({
   open,
   season,
   specialDay,
+  betRafePronunciation = 'v',
   onOpenSource,
 }: {
   kavana: AmidahSectionKavana;
   open: boolean;
   season: SeasonOption;
   specialDay: SpecialDay;
+  betRafePronunciation?: BetRafePronunciation;
   onOpenSource: (key: AmidahSourceKey) => void;
 }) {
   const activeNotes = kavana.conditionalNotes
@@ -676,7 +679,7 @@ export function AmidahBlessingCard({
               key={cond}
               className="text-[11px] text-brass-600 dark:text-[#E5C17B] leading-snug border-l-2 border-brass-500/50 pl-2"
             >
-              {note}
+              {formatLabelTranslit(note, betRafePronunciation)}
             </p>
           ))}
         </div>
@@ -1118,6 +1121,7 @@ export function AmidahFocusView({
   specialDay,
   hebrewFontClass,
   showNikud,
+  betRafePronunciation = 'v',
   isControlsDisabled,
   seasonBarOpen,
   seasonLabel,
@@ -1135,6 +1139,7 @@ export function AmidahFocusView({
   specialDay: SpecialDay;
   hebrewFontClass: string;
   showNikud: boolean;
+  betRafePronunciation?: BetRafePronunciation;
   isControlsDisabled: boolean;
   seasonBarOpen: boolean;
   seasonLabel: string;
@@ -1328,7 +1333,7 @@ export function AmidahFocusView({
                   className="h-4 w-4 text-brass-600 dark:text-[#E2B869]"
                 />
                 <span className="text-[10px] whitespace-nowrap">
-                  {sec.shortLabel ?? sec.titleEn}
+                  {formatLabelTranslit(sec.shortLabel ?? sec.titleEn, betRafePronunciation)}
                 </span>
               </button>
             );
@@ -1361,7 +1366,7 @@ export function AmidahFocusView({
               {formatHebrew(section.titleHe, showNikud)}
             </h2>
             <p className="text-xs font-semibold uppercase tracking-[0.12em] text-brass-600 dark:text-[#E2B869]">
-              {section.titleEn}
+              {formatLabelTranslit(section.titleEn, betRafePronunciation)}
             </p>
           </div>
 
@@ -1381,7 +1386,7 @@ export function AmidahFocusView({
               key={cond}
               className="max-w-lg text-xs text-brass-600 dark:text-[#E5C17B] leading-snug"
             >
-              {note}
+              {formatLabelTranslit(note, betRafePronunciation)}
             </p>
           ))}
         </header>

@@ -259,7 +259,7 @@ export function makeAshreiPsalm145Section(): PrayerSection {
       },
       {
         id: 'ps145-18',
-        tr: 'Ka-ROV A-do-NAI le-chol ko-re-AV, le-CHOL a-SHER yik-ra-U-hu be-e-MET.',
+        tr: 'Ka-ROV A-do-NAI le-chol ko-re-AV, le-CHOL a-SHER yik-ra-U-hu ve-e-MET.',
         en: 'The Lord is close to all who call Him, to all that call upon Him with sincerity.',
         words: [
           { he: 'קָרוֹב', tr: 'ka-ROV', en: 'close is' },
@@ -268,7 +268,7 @@ export function makeAshreiPsalm145Section(): PrayerSection {
           { he: 'לְכֹל', tr: 'le-CHOL', en: 'to all' },
           { he: 'אֲשֶׁר', tr: 'a-SHER', en: 'that' },
           { he: 'יִקְרָאֻהוּ', tr: 'yik-ra-U-hu', en: 'call upon Him' },
-          { he: 'בֶאֱמֶת:', tr: 'be-e-MET', en: 'in truth (sincerity)' },
+          { he: 'בֶאֱמֶת:', tr: 've-e-MET', en: 'in truth (sincerity)' },
         ],
       },
       {

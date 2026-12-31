@@ -200,6 +200,22 @@ export function TopBar({
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
+                onClick={() => onChangeView(activeView === 'settings' ? 'pray' : 'settings')}
+                className={`h-9 w-9 shrink-0 rounded-xl border flex items-center justify-center transition-colors duration-700 ease-in-out ${
+                  activeView === 'settings'
+                    ? 'border-brass-500 bg-brass-500/15 text-brass-600 dark:text-[#E2B869]'
+                    : isShemaCosmic
+                      ? 'border-white/15 bg-white/5 text-[#F4EFE6] hover:bg-white/10'
+                      : 'border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] text-ink-900 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
+                }`}
+                aria-label={activeView === 'settings' ? 'Close settings' : 'Open settings'}
+                aria-pressed={activeView === 'settings'}
+                title={activeView === 'settings' ? 'Back to Reader' : 'Settings'}
+              >
+                <SlidersHorizontal className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
                 onClick={() => onChangeView('pray')}
                 className={`h-9 w-9 shrink-0 rounded-xl flex items-center justify-center shadow-sm transition-colors duration-700 ease-in-out ${
                   isShemaCosmic

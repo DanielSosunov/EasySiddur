@@ -7,6 +7,8 @@ import {
   type AshreiSimpleVerse,
   type AshreiSourceKey,
 } from '../data/ashreiVisualization';
+import type { BetRafePronunciation } from '../types/prayer';
+import { formatLabelTranslit } from '../utils/hebrew';
 
 export const ASHREI_VERSE_MAP: ReadonlyMap<string, AshreiSimpleVerse> = new Map(
   ASHREI_SIMPLE_VERSES.map((v) => [v.segmentId, v]),
@@ -35,11 +37,13 @@ function SmoothCollapse({
 
 export function AshreiVisualizeIntro({
   open,
+  betRafePronunciation = 'v',
   onOpenSources,
   onJumpToFocus,
 }: {
   open: boolean;
   showNikud: boolean;
+  betRafePronunciation?: BetRafePronunciation;
   hebrewFontClass: string;
   onOpenSources: (key: AshreiSourceKey) => void;
   onJumpToFocus: () => void;
@@ -92,7 +96,11 @@ export function AshreiVisualizeIntro({
           <div className="space-y-1.5 text-xs sm:text-sm text-ink-700 dark:text-white/75 leading-relaxed">
             <p>
               Ashrei is <strong>Psalm 145</strong> — pure praise with no personal requests. It gets
-              its name from <em>“Ashrei yoshvei veitecha”</em> (Ps. 84:5) and is recited{' '}
+              its name from{' '}
+              <em>
+                “{formatLabelTranslit('Ashrei yoshvei veitecha', betRafePronunciation)}”
+              </em>{' '}
+              (Ps. 84:5) and is recited{' '}
               <strong>3 times daily</strong> at a pleasant, unhurried pace.
             </p>
             <p>

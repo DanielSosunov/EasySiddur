@@ -2,6 +2,7 @@ import { Sparkles, X } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { formatHebrew } from '../utils/hebrew';
+import type { BetRafePronunciation } from '../types/prayer';
 
 const SOURCES = {
   posture: {
@@ -33,6 +34,7 @@ type SourceKey = keyof typeof SOURCES;
 
 interface ShemaKavanaProps {
   showNikud?: boolean;
+  betRafePronunciation?: BetRafePronunciation;
   hebrewFontClass?: string;
   fullScreenCosmic?: boolean;
   animationsOn?: boolean;
@@ -130,6 +132,7 @@ export function ShemaCosmicBackdrop({
 
 export default function ShemaKavana({
   showNikud = true,
+  betRafePronunciation = 'v',
   hebrewFontClass = 'font-he-frank',
   animationsOn: controlledAnimationsOn,
   onToggleAnimations,
@@ -430,7 +433,7 @@ export default function ShemaKavana({
           </div>
 
           <p className="text-base sm:text-lg text-[#E5C158] font-medium tracking-wide mb-1 leading-snug">
-            ba-RUCH shem ke-VOD mal-chu-TO le-o-LAM va-ED
+            ba-RUCH shem {betRafePronunciation === 'b' ? 'ke-BOD' : 'ke-VOD'} mal-chu-TO le-o-LAM va-ED
           </p>
           <p className="text-sm sm:text-base text-[#E6E1D6]">
             Blessed be the Name of His glorious kingdom forever and ever.
@@ -473,7 +476,10 @@ export default function ShemaKavana({
         {/* Post-Shema Cue */}
         <div className="flex items-center gap-2 sm:gap-3 text-[10px] sm:text-[11px] uppercase tracking-[0.14em] text-[#D4AF37]/80 pt-2 text-center">
           <div className="h-px flex-1 bg-[#232742]/70" />
-          <span>Open Eyes • Lower Hand • Continue to Ve’ahavta Below</span>
+          <span>
+            Open Eyes • Lower Hand • Continue to{' '}
+            {betRafePronunciation === 'b' ? 'Ve’ahabta' : 'Ve’ahavta'} Below
+          </span>
           <div className="h-px flex-1 bg-[#232742]/70" />
         </div>
       </div>

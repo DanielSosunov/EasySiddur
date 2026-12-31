@@ -1,11 +1,13 @@
 import { Calendar, CloudRain, Sun } from 'lucide-react';
-import type { Prayer, SeasonOption, SpecialDay } from '../types/prayer';
+import type { BetRafePronunciation, Prayer, SeasonOption, SpecialDay } from '../types/prayer';
 import { SPECIAL_DAY_OPTIONS } from '../utils/conditions';
+import { formatLabelTranslit } from '../utils/hebrew';
 
 interface AmidahOptionsBarProps {
   prayer: Prayer;
   season: SeasonOption;
   specialDay: SpecialDay;
+  betRafePronunciation?: BetRafePronunciation;
   onChangeSeason: (season: SeasonOption) => void;
   onChangeSpecialDay: (day: SpecialDay) => void;
 }
@@ -14,6 +16,7 @@ export function AmidahOptionsBar({
   prayer,
   season,
   specialDay,
+  betRafePronunciation = 'v',
   onChangeSeason,
   onChangeSpecialDay,
 }: AmidahOptionsBarProps) {
@@ -62,7 +65,7 @@ export function AmidahOptionsBar({
             >
               {SPECIAL_DAY_OPTIONS.map((opt) => (
                 <option key={opt.id} value={opt.id}>
-                  {opt.label}
+                  {formatLabelTranslit(opt.label, betRafePronunciation)}
                 </option>
               ))}
             </select>

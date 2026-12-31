@@ -21,6 +21,8 @@ import {
   type GameStatsStorage,
 } from '../utils/backupData';
 import { SPECIAL_DAY_OPTIONS } from '../utils/conditions';
+import type { BetRafePronunciation } from '../types/prayer';
+import { formatLabelTranslit } from '../utils/hebrew';
 import { getMergedStudyDays, toLocalDateKey, type StreakSummary } from '../utils/studyStreak';
 import { computeAmidahTimerSummary, formatTimerClock } from './AmidahTimer';
 
@@ -79,6 +81,7 @@ interface MyStatsPageProps {
   gameStats: GameStatsStorage;
   flashcardProgress: FlashcardProgressMap;
   streakSummary: StreakSummary;
+  betRafePronunciation?: BetRafePronunciation;
   onDeleteAmidahEntry: (id: string) => void;
   onResetAmidahStats: () => void;
   onResetHitbodedutStats: () => void;
@@ -93,6 +96,7 @@ export function MyStatsPage({
   gameStats,
   flashcardProgress,
   streakSummary,
+  betRafePronunciation = 'v',
   onDeleteAmidahEntry,
   onResetAmidahStats,
   onResetHitbodedutStats,
@@ -341,7 +345,11 @@ export function MyStatsPage({
               Amidah Timer (19 Blessings)
             </h2>
             <p className="mt-0.5 text-xs text-ink-500 dark:text-white/55">
-              Measured from <span className="font-medium">Avot</span> through <span className="font-medium">Sim Shalom</span> across Read, Kavana, and Focus modes.
+              Measured from{' '}
+              <span className="font-medium">
+                {formatLabelTranslit('Avot', betRafePronunciation)}
+              </span>{' '}
+              through <span className="font-medium">Sim Shalom</span> across Read, Kavana, and Focus modes.
             </p>
           </div>
           <button
@@ -411,7 +419,8 @@ export function MyStatsPage({
           <div className="space-y-4 border-t border-parchment-200/80 dark:border-white/10 pt-4">
             {amidahSummary.count === 0 ? (
               <p className="text-xs text-ink-500 dark:text-white/55">
-                No completed Amidah runs yet. Finish a timed prayer from Avot through Sim Shalom to unlock your pace chart and mode breakdown.
+                No completed Amidah runs yet. Finish a timed prayer from{' '}
+                {formatLabelTranslit('Avot', betRafePronunciation)} through Sim Shalom to unlock your pace chart and mode breakdown.
               </p>
             ) : (
               <>
@@ -500,7 +509,10 @@ export function MyStatsPage({
 
                   <ul className="max-h-60 overflow-y-auto divide-y divide-parchment-200/80 dark:divide-white/10 rounded-xl border border-parchment-200 dark:border-white/10 bg-parchment-50/60 dark:bg-[#141311]/50">
                     {amidahEntries.slice(0, 50).map((entry) => {
-                      const dayLabel = getSpecialDayShortLabel(entry.specialDay);
+                      const rawDayLabel = getSpecialDayShortLabel(entry.specialDay);
+                      const dayLabel = rawDayLabel
+                        ? formatLabelTranslit(rawDayLabel, betRafePronunciation)
+                        : null;
                       return (
                         <li
                           key={entry.id}

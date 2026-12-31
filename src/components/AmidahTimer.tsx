@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { BarChart3, Check, Pause, Play, RotateCcw, Timer, Trash2, Undo2, X } from 'lucide-react';
-import type { SeasonOption, SpecialDay } from '../types/prayer';
+import type { BetRafePronunciation, SeasonOption, SpecialDay } from '../types/prayer';
 import { SPECIAL_DAY_OPTIONS } from '../utils/conditions';
+import { formatLabelTranslit } from '../utils/hebrew';
 import type { AmidahTimerEntry, AmidahTimerMode, AmidahTimerStats } from '../utils/backupData';
 
 export const MIN_AUTO_SAVE_SECONDS = 30;
@@ -327,6 +328,7 @@ export function AmidahTimerModal({
   onToggleAutoEnabled,
   season,
   specialDay,
+  betRafePronunciation = 'v',
   activeMode,
   onStart,
   onPauseToggle,
@@ -343,6 +345,7 @@ export function AmidahTimerModal({
   onToggleAutoEnabled: () => void;
   season: SeasonOption;
   specialDay: SpecialDay;
+  betRafePronunciation?: BetRafePronunciation;
   activeMode: AmidahTimerMode;
   onStart: () => void;
   onPauseToggle: () => void;
@@ -379,7 +382,9 @@ export function AmidahTimerModal({
   const summary = computeAmidahTimerSummary(entries);
   const elapsedSeconds = getTimerElapsedSeconds(session, tickNow);
   const canManualSave = elapsedSeconds >= MIN_MANUAL_SAVE_SECONDS;
-  const activeDayLabel = getSpecialDayShortLabel(specialDay);
+  const activeDayLabel = getSpecialDayShortLabel(specialDay)
+    ? formatLabelTranslit(getSpecialDayShortLabel(specialDay)!, betRafePronunciation)
+    : null;
 
   return (
     <div
@@ -400,7 +405,11 @@ export function AmidahTimerModal({
               Amidah Timer &amp; Stats
             </h2>
             <p className="mt-0.5 text-xs text-ink-500 dark:text-white/55">
-              Measures all 19 blessings from <span className="font-medium">Avot</span> through <span className="font-medium">Sim Shalom</span> (excludes Opening &amp; Closing).
+              Measures all 19 blessings from{' '}
+              <span className="font-medium">
+                {formatLabelTranslit('Avot', betRafePronunciation)}
+              </span>{' '}
+              through <span className="font-medium">Sim Shalom</span> (excludes Opening &amp; Closing).
             </p>
           </div>
           <button
@@ -490,7 +499,7 @@ export function AmidahTimerModal({
               Silent auto-timer in Focus Mode
             </div>
             <div className="text-[11px] text-ink-500 dark:text-white/55">
-              Starts at Avot, stops at Closing (skips under {MIN_AUTO_SAVE_SECONDS}s).
+              Starts at {formatLabelTranslit('Avot', betRafePronunciation)}, stops at Closing (skips under {MIN_AUTO_SAVE_SECONDS}s).
             </div>
           </div>
           <button
@@ -523,7 +532,8 @@ export function AmidahTimerModal({
 
           {summary.count === 0 ? (
             <p className="rounded-xl border border-dashed border-parchment-300 dark:border-white/15 px-4 py-5 text-center text-xs text-ink-500 dark:text-white/55">
-              No completed Amidah times yet. Finish a run from Avot through Sim Shalom to see your stats.
+              No completed Amidah times yet. Finish a run from{' '}
+              {formatLabelTranslit('Avot', betRafePronunciation)} through Sim Shalom to see your stats.
             </p>
           ) : (
             <>
@@ -610,7 +620,10 @@ export function AmidahTimerModal({
 
                 <ul className="max-h-48 overflow-y-auto divide-y divide-parchment-200/80 dark:divide-white/10 rounded-xl border border-parchment-200 dark:border-white/10 bg-white/70 dark:bg-[#141311]/50">
                   {entries.slice(0, 30).map((entry) => {
-                    const dayLabel = getSpecialDayShortLabel(entry.specialDay);
+                    const rawDayLabel = getSpecialDayShortLabel(entry.specialDay);
+                  const dayLabel = rawDayLabel
+                    ? formatLabelTranslit(rawDayLabel, betRafePronunciation)
+                    : null;
                     return (
                       <li
                         key={entry.id}

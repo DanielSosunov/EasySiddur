@@ -34,7 +34,12 @@ import type {
   WordToken,
 } from '../types/prayer';
 import { isConditionActive, SPECIAL_DAY_OPTIONS } from '../utils/conditions';
-import { formatHebrew } from '../utils/hebrew';
+import {
+  formatHebrew,
+  formatLabelTranslit,
+  formatSegmentTranslit,
+  formatWordTranslit,
+} from '../utils/hebrew';
 import {
   AleinuOneGraphic,
   AleinuPauseDivider,
@@ -168,6 +173,7 @@ export function PrayerReader({
   onResetAmidahTimerStats,
 }: PrayerReaderProps) {
   const nusachMeta = getNusachMeta(prayer.nusach);
+  const betMode = settings.betRafePronunciation ?? 'v';
   const fontClass = FONT_CLASS[settings.hebrewFont];
   const heSize = HEBREW_SIZE[settings.textScale];
   const vocabHeSize = VOCAB_HEBREW_SIZE[settings.textScale];
@@ -427,9 +433,11 @@ export function PrayerReader({
     settings.specialDay,
   ]);
 
-  const activeSpecialDayLabel =
+  const activeSpecialDayLabel = formatLabelTranslit(
     SPECIAL_DAY_OPTIONS.find((opt) => opt.id === settings.specialDay)?.label ??
-    'Regular Weekday';
+      'Regular Weekday',
+    betMode,
+  );
   const shortSpecialDay = activeSpecialDayLabel.replace(/\s*\(.*\)$/, '');
   const amidahSeasonLabel = `${settings.season === 'winter' ? 'Winter' : 'Summer'}${
     settings.specialDay === 'none' ? '' : ` · ${shortSpecialDay}`
@@ -469,7 +477,7 @@ export function PrayerReader({
           <p
             className={`ltr-text font-translit ${trSize} font-normal tracking-[0.01em] text-brass-600 dark:text-[#E2B869]`}
           >
-            {partTr}
+            {formatSegmentTranslit(partWords, partTr, betMode)}
           </p>
         )}
 
@@ -507,7 +515,7 @@ export function PrayerReader({
                   className={`ltr-text font-translit ${vocabTrSize} font-normal tracking-[0.01em] mt-0.5 text-brass-600 dark:text-[#E2B869]`}
                   dir="ltr"
                 >
-                  {word.tr}
+                  {formatWordTranslit(word.he, word.tr, betMode)}
                 </span>
               )}
               {settings.showEnglish && (
@@ -865,6 +873,7 @@ export function PrayerReader({
         <AshreiVisualizeIntro
           open={isAshreiVisual}
           showNikud={settings.showNikud}
+          betRafePronunciation={betMode}
           hebrewFontClass={fontClass}
           onOpenSources={setAshreiSourceModal}
           onJumpToFocus={() => jumpToElement('ashrei-v16')}
@@ -886,6 +895,7 @@ export function PrayerReader({
           prayer={prayer}
           season={settings.season}
           specialDay={settings.specialDay}
+          betRafePronunciation={betMode}
           onChangeSeason={onChangeSeason}
           onChangeSpecialDay={onChangeSpecialDay}
         />
@@ -900,6 +910,7 @@ export function PrayerReader({
           specialDay={settings.specialDay}
           hebrewFontClass={fontClass}
           showNikud={settings.showNikud}
+          betRafePronunciation={betMode}
           isControlsDisabled={Boolean(selectedWord || amidahSourceModal || amidahTimerModalOpen)}
           seasonBarOpen={amidahFocusOptionsOpen}
           seasonLabel={amidahSeasonLabel}
@@ -942,7 +953,7 @@ export function PrayerReader({
               <Timer className="h-3 w-3 text-brass-600 dark:text-[#E2B869] shrink-0" />
               <span>
                 {amidahTimerAuto
-                  ? 'Auto-timer starts at Avot'
+                  ? `Auto-timer starts at ${formatLabelTranslit('Avot', betMode)}`
                   : 'Timer off · tap to enable'}
               </span>
               {amidahTimerAvg !== null && (
@@ -983,7 +994,7 @@ export function PrayerReader({
                   : 'border-parchment-200 dark:border-white/10 bg-white/80 dark:bg-white/[0.04] text-ink-700 dark:text-white/75 hover:border-brass-500/50 hover:text-brass-600 dark:hover:text-[#E2B869]'
               }`}
             >
-              {sec.shortLabel ?? sec.titleEn}
+              {formatLabelTranslit(sec.shortLabel ?? sec.titleEn, betMode)}
             </a>
           ))}
         </nav>
@@ -1040,7 +1051,7 @@ export function PrayerReader({
                         isCosmic ? 'text-[#E5C158]' : 'text-brass-600 dark:text-[#E2B869]'
                       }`}
                     >
-                      {section.titleEn}
+                      {formatLabelTranslit(section.titleEn, betMode)}
                     </h2>
                     <span
                       className={`hebrew-text ${fontClass} text-lg leading-relaxed transition-colors duration-700 ease-in-out ${
@@ -1073,6 +1084,7 @@ export function PrayerReader({
                     open={isAmidahKavana}
                     season={settings.season}
                     specialDay={settings.specialDay}
+                    betRafePronunciation={betMode}
                     onOpenSource={setAmidahSourceModal}
                   />
                 )}
@@ -1088,6 +1100,7 @@ export function PrayerReader({
                   <div className="no-print">
                     <ShemaKavana
                       showNikud={settings.showNikud}
+                      betRafePronunciation={betMode}
                       hebrewFontClass={fontClass}
                       fullScreenCosmic={isCosmic}
                       animationsOn={shemaAnimationsOn}
@@ -1178,7 +1191,7 @@ export function PrayerReader({
                           {/* Seasonal / Holiday Insert Badge */}
                           {segment.badge && (
                             <div className="mb-2.5 inline-flex items-center gap-1.5 rounded-full bg-brass-500/15 border border-brass-500/30 px-2.5 py-0.5 text-[11px] font-semibold text-brass-600 dark:text-[#E5C17B]">
-                              {segment.badge}
+                              {formatLabelTranslit(segment.badge, betMode)}
                             </div>
                           )}
 
@@ -1314,7 +1327,7 @@ export function PrayerReader({
                               isCosmic ? 'text-[#E5C158]' : 'text-brass-600 dark:text-[#E2B869]'
                             }`}
                           >
-                            {fullTranslit}
+                            {formatSegmentTranslit(segment.words, fullTranslit, betMode)}
                           </p>
                         )}
 
@@ -1388,7 +1401,7 @@ export function PrayerReader({
                                     }`}
                                     dir="ltr"
                                   >
-                                    {word.tr}
+                                    {formatWordTranslit(word.he, word.tr, betMode)}
                                   </span>
                                 )}
 
@@ -1564,7 +1577,7 @@ export function PrayerReader({
 
             <div className="mt-3 space-y-1.5 ltr-text">
               <p className="font-translit text-sm font-medium text-brass-600 dark:text-[#E2B869]">
-                {selectedWord.tr}
+                {formatWordTranslit(selectedWord.he, selectedWord.tr, betMode)}
               </p>
               <p className="text-base font-semibold text-ink-900 dark:text-[#F1ECE2]">
                 {selectedWord.en}
@@ -1598,6 +1611,7 @@ export function PrayerReader({
           onToggleAutoEnabled={() => setAmidahTimerAuto((v) => !v)}
           season={settings.season}
           specialDay={settings.specialDay}
+          betRafePronunciation={betMode}
           activeMode={effectiveAmidahMode}
           onStart={() => startAmidahTimer()}
           onPauseToggle={togglePauseAmidahTimer}

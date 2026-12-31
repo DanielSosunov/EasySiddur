@@ -10,7 +10,7 @@ import {
   type AmidahGroupMeta,
   type AmidahOrderCard,
 } from '../utils/amidahOrderGame';
-import { formatHebrew } from '../utils/hebrew';
+import { formatHebrew, formatLabelTranslit } from '../utils/hebrew';
 
 interface AmidahOrderGameProps {
   prayer: Prayer;
@@ -280,7 +280,7 @@ export function AmidahOrderGame({
                         <span
                           className={`font-translit ${textSize} font-semibold text-ink-900 dark:text-[#F6F2EA]`}
                         >
-                          {card.tr}
+                          {formatLabelTranslit(card.tr, settings.betRafePronunciation ?? 'v')}
                         </span>
                       )}
                       {settings.showTranslit && settings.showEnglish && (
@@ -368,7 +368,7 @@ export function AmidahOrderGame({
                 Swap{' '}
                 <strong className="text-ink-900 dark:text-white">
                   {settings.showTranslit
-                    ? selectedCard.tr
+                    ? formatLabelTranslit(selectedCard.tr, settings.betRafePronunciation ?? 'v')
                     : settings.showEnglish
                       ? selectedCard.en
                       : formatHebrew(selectedCard.he, settings.showNikud)}

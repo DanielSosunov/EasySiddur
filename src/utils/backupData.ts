@@ -1,6 +1,7 @@
 import { getPrayer } from '../data/prayers';
 import type { FlashcardProgress, FlashcardProgressMap } from '../types/flashcard';
 import type {
+  BetRafePronunciation,
   DisplayMode,
   HebrewFont,
   PrayerId,
@@ -26,6 +27,7 @@ export const VALID_PRAYERS: readonly PrayerId[] = [
 ];
 
 const VALID_DISPLAY_MODES: readonly DisplayMode[] = ['sentence', 'vocab'];
+const VALID_BET_RAFE_MODES: readonly BetRafePronunciation[] = ['v', 'b'];
 const VALID_HEBREW_FONTS: readonly HebrewFont[] = ['frank', 'noto', 'heebo'];
 const VALID_TEXT_SCALES: readonly TextScale[] = ['sm', 'md', 'lg', 'xl'];
 const VALID_SEASONS: readonly SeasonOption[] = ['summer', 'winter'];
@@ -72,6 +74,7 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   showTranslit: true,
   showEnglish: true,
   showNikud: true,
+  betRafePronunciation: 'v',
   displayMode: 'vocab',
   hebrewFont: 'frank',
   textScale: 'md',
@@ -168,6 +171,9 @@ export function sanitizeSettings(
       typeof raw.showTranslit === 'boolean' ? raw.showTranslit : fallback.showTranslit,
     showEnglish: typeof raw.showEnglish === 'boolean' ? raw.showEnglish : fallback.showEnglish,
     showNikud: typeof raw.showNikud === 'boolean' ? raw.showNikud : fallback.showNikud,
+    betRafePronunciation: isValidOption(raw.betRafePronunciation, VALID_BET_RAFE_MODES)
+      ? raw.betRafePronunciation
+      : fallback.betRafePronunciation,
     displayMode: isValidOption(raw.displayMode, VALID_DISPLAY_MODES)
       ? raw.displayMode
       : fallback.displayMode,
