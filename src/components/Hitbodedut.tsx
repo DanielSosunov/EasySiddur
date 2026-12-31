@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { AmidahSourceQuote } from '../data/amidahKavana';
 import { formatDuration, type HitbodedutStats } from '../utils/backupData';
 import { toLocalDateKey } from '../utils/studyStreak';
 
@@ -38,14 +39,57 @@ interface HitbodedutProps {
   onResetStats?: () => void;
 }
 
-const SOURCES = {
+const SOURCES: { hitbodedut: { title: string; items: readonly AmidahSourceQuote[] } } = {
   hitbodedut: {
     title: 'Hitbodedut (Personal Prayer)',
-    refs: [
-      'Likutey Moharan II:25 ("Hitbodedut is the highest of all levels... pour out your heart in your own spoken language.")',
-      'Sichot HaRan #154 & #228 (Speak to God like a close friend or loving parent, in the language you know best.)',
-      'Likutey Moharan I:52 (Secluding oneself and speaking out loud to awaken the heart.)',
-      'Shulchan Aruch, Orach Chaim 119:1 (You may also add personal prayers in your own words during Shema Koleinu in the Amidah.)',
+    items: [
+      {
+        label: 'Likutey Moharan, Part II 25:1 · rabenubook.com',
+        url: 'https://www.sefaria.org/Likutei_Moharan,_Part_II.25',
+        license: 'Public Domain',
+        aiTranslated: true,
+        quoteHe:
+          'הַהִתְבּוֹדְדוּת הוּא מַעֲלָה עֶלְיוֹנָה וּגְדוֹלָה מִן הַכֹּל, דְּהַיְנוּ לִקְבֹּעַ לוֹ עַל־כָּל־פָּנִים שָׁעָה אוֹ יוֹתֵר לְהִתְבּוֹדֵד לְבַדּוֹ בְּאֵיזֶה חֶדֶר אוֹ בַּשָּׂדֶה, וּלְפָרֵשׁ שִׂיחָתוֹ בֵּינוֹ לְבֵין קוֹנוֹ… וּתְפִלָּה וְשִׂיחָה זוֹ יִהְיֶה בַּלָּשׁוֹן שֶׁמְּדַבְּרִים בּוֹ… וְאֶת כָּל אֲשֶׁר עִם לְבָבוֹ יָשִׂיחַ וִיסַפֵּר לְפָנָיו יִתְבָּרַךְ',
+        quote:
+          'Hitbodedut is a supreme level, greater than everything: namely, to set aside for oneself at least an hour or more to seclude oneself alone in some room or in the field, and to express one’s conversation between oneself and one’s Maker… And this prayer and conversation should be in the language one speaks… And everything that is in his heart he should speak and tell before Him, blessed be He.',
+      },
+      {
+        label: 'Likutey Moharan, Part II 99:1 · rabenubook.com',
+        url: 'https://www.sefaria.org/Likutei_Moharan,_Part_II.99',
+        license: 'Public Domain',
+        aiTranslated: true,
+        quoteHe:
+          'וְאָמַר: הֲלוֹא כְּשֶׁהַשֵּׁם יִתְבָּרַךְ עוֹזֵר בְּהִתְבּוֹדְדוּת, אֲזַי הַהִתְבּוֹדְדוּת הוּא כַּאֲשֶׁר יְדַבֵּר אִישׁ אֶל רֵעֵהוּ:',
+        quote:
+          'Indeed, when God, blessed be He, helps in hitbodedut, then hitbodedut is “as a person speaks to his friend.”',
+      },
+      {
+        label: 'Likutey Moharan, Part II 95:1 · rabenubook.com',
+        url: 'https://www.sefaria.org/Likutei_Moharan,_Part_II.95',
+        license: 'Public Domain',
+        aiTranslated: true,
+        quoteHe:
+          'כִּי צְרִיכִין בִּשְׁעַת אֲמִירַת תְּחִנּוֹת וּבַקָּשׁוֹת לְהַרְחִיק מֵעַצְמוֹ כָּל מִינֵי מַחֲשָׁבוֹת חוּץ שֶׁבָּעוֹלָם, רַק לְכַוֵּן דַּעְתּוֹ אֶל הַדִּבּוּרִים שֶׁהוּא מְדַבֵּר לִפְנֵי הַשֵּׁם יִתְבָּרַךְ, כַּאֲשֶׁר יְדַבֵּר אִישׁ אֶל רֵעֵהוּ',
+        quote:
+          'For at the time of reciting supplications and requests, one must distance from oneself all kinds of extraneous thoughts in the world, and simply focus one’s mind on the words one is speaking before God, blessed be He, “as a person speaks to his friend.”',
+      },
+      {
+        label: 'Likutey Moharan, Part I 52:3 · rabenubook.com',
+        url: 'https://www.sefaria.org/Likutei_Moharan.52.3',
+        license: 'Public Domain',
+        aiTranslated: true,
+        quoteHe:
+          'כִּי עַל־יְדֵי שֶׁמִּתְבּוֹדֵד וּמְפָרֵשׁ שִׂיחָתוֹ בֵּינוֹ לְבֵין קוֹנוֹ, עַל־יְדֵי־זֶה הוּא זוֹכֶה לְבַטֵּל כָּל הַתַּאֲווֹת וְהַמִּדּוֹת רָעוֹת, עַד שֶׁזּוֹכֶה לְבַטֵּל כָּל גַּשְׁמִיּוּתוֹ, וּלְהִכָּלֵל בְּשָׁרְשׁוֹ.',
+        quote:
+          'For by secluding oneself and expressing one’s conversation between oneself and one’s Maker, one merits nullifying all desires and bad traits, until one merits nullifying all one’s physicality and being included in one’s Source.',
+      },
+      {
+        label: 'Shulchan Arukh, Orach Chayim 119:1 · Sefaria Community Translation',
+        url: 'https://www.sefaria.org/Shulchan_Arukh,_Orach_Chayim.119.1',
+        license: 'CC0',
+        quote:
+          'And in [the blessing] of "Shomeya Tefilla" ["Who hears prayers"], one may ask for any of one\'s needs, for it includes all the requests.',
+      },
     ],
   },
 };
@@ -560,10 +604,17 @@ export default function Hitbodedut({ stats, onRecordTime, onResetStats }: Hitbod
 {/* INTRO: Rebbe Nachman Quote */}
 <div className="mb-6 rounded-2xl bg-[#111424]/70 backdrop-blur-md border border-[#D4AF37]/15 p-5 text-center">
   <blockquote className="text-sm sm:text-base text-[#FAF6EE] italic leading-relaxed max-w-lg mx-auto">
-    “Hitbodedut is the highest of all levels. Set aside time each day to pour out your heart before God in your own everyday language, as you would speak to a close friend.”
+    “Hitbodedut is the highest of all levels. Set aside time each day to pour out your heart before God in your own everyday language, as you would speak to a friend.”
   </blockquote>
-  <div className="text-[11px] text-[#E5C158] mt-2.5 font-medium tracking-wide">
-    — Rebbe Nachman of Breslov (Likutey Moharan II:25)
+  <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px] text-[#E5C158] mt-2.5 font-medium tracking-wide">
+    <span>— Rebbe Nachman of Breslov (Likutey Moharan II:25 &amp; II:99)</span>
+    <button
+      type="button"
+      onClick={() => setActiveModal(true)}
+      className="text-[#A5A0B8] hover:text-[#E5C158] underline underline-offset-2 font-normal transition-colors"
+    >
+      Sources
+    </button>
   </div>
 </div>
         {/* SECTION 2: Before You Begin */}
@@ -722,30 +773,66 @@ export default function Hitbodedut({ stats, onRecordTime, onResetStats }: Hitbod
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
           onClick={() => setActiveModal(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={SOURCES.hitbodedut.title}
         >
           <div
-            className="w-full max-w-md rounded-2xl bg-[#131629]/95 border border-[#D4AF37]/25 p-5 shadow-2xl"
+            className="w-full max-w-lg max-h-[82dvh] flex flex-col rounded-2xl bg-[#131629]/95 border border-[#D4AF37]/25 p-5 shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between mb-3">
+            <div className="shrink-0 flex items-center justify-between mb-3">
               <h3 className="text-sm font-semibold text-[#E5C158]">
                 {SOURCES.hitbodedut.title}
               </h3>
               <button
+                type="button"
                 onClick={() => setActiveModal(false)}
+                aria-label="Close sources"
                 className="text-sm text-[#A5A0B8] hover:text-[#FAF6EE] px-2 py-0.5"
               >
                 ✕
               </button>
             </div>
-            <ul className="space-y-2 text-xs text-[#D6D1E6] leading-relaxed">
-              {SOURCES.hitbodedut.refs.map((ref, i) => (
-                <li key={i} className="flex gap-2">
-                  <span className="text-[#E5C158]">•</span>
-                  <span>{ref}</span>
-                </li>
+            <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-0.5">
+              {SOURCES.hitbodedut.items.map((item) => (
+                <div
+                  key={item.url}
+                  className="rounded-xl border border-[#2C3152]/70 bg-[#171B30]/75 p-3.5 space-y-2"
+                >
+                  {item.quoteHe && (
+                    <p
+                      className="hebrew-text font-he-frank text-sm sm:text-[15px] text-right text-[#F6F2EA] leading-relaxed"
+                      lang="he"
+                      dir="rtl"
+                    >
+                      {item.quoteHe}
+                    </p>
+                  )}
+                  <blockquote className="text-xs sm:text-[13px] text-[#E6E2F0] leading-relaxed italic">
+                    “{item.quote}”
+                  </blockquote>
+                  <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[#E5C158] underline decoration-[#D4AF37]/40 underline-offset-2 hover:text-[#F3D574] transition-colors"
+                    >
+                      {item.label}
+                    </a>
+                    <span className="inline-block rounded-full bg-[#1F2440] text-[#D6D1E6] px-1.5 py-0.5 text-[10px] font-medium">
+                      {item.license}
+                    </span>
+                    {item.aiTranslated && (
+                      <span className="inline-block rounded-full bg-amber-500/15 text-amber-300 px-1.5 py-0.5 text-[10px] font-semibold">
+                        AI-translated from Hebrew PD
+                      </span>
+                    )}
+                  </div>
+                </div>
               ))}
-            </ul>
+            </div>
           </div>
         </div>
       )}
