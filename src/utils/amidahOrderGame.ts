@@ -49,6 +49,8 @@ interface OrderCardSpec {
   en: string;
   summerHe?: string;
   summerTr?: string;
+  ashkenazHe?: string;
+  ashkenazTr?: string;
 }
 
 const ORDER_CARD_SPECS: OrderCardSpec[] = [
@@ -58,7 +60,16 @@ const ORDER_CARD_SPECS: OrderCardSpec[] = [
   { id: 'daat', order: 4, groupId: 'middle-thirteen', he: 'אַתָּה חוֹנֵן', tr: 'Atah Chonen', en: 'Wisdom' },
   { id: 'teshuvah', order: 5, groupId: 'middle-thirteen', he: 'הֲשִׁיבֵנוּ', tr: 'Hashivenu', en: 'Repentance' },
   { id: 'selichah', order: 6, groupId: 'middle-thirteen', he: 'סְלַח לָנוּ', tr: 'Selach Lanu', en: 'Forgiveness' },
-  { id: 'geulah', order: 7, groupId: 'middle-thirteen', he: 'רְאֵה נָא', tr: 'Re’eh Na', en: 'Redemption' },
+  {
+    id: 'geulah',
+    order: 7,
+    groupId: 'middle-thirteen',
+    he: 'רְאֵה נָא',
+    tr: 'Re’eh Na',
+    en: 'Redemption',
+    ashkenazHe: 'רְאֵה בְעָנְיֵנוּ',
+    ashkenazTr: 'Re’eh V’anyeinu',
+  },
   { id: 'refuah', order: 8, groupId: 'middle-thirteen', he: 'רְפָאֵנוּ', tr: 'Refa’enu', en: 'Healing' },
   {
     id: 'shanim',
@@ -69,12 +80,32 @@ const ORDER_CARD_SPECS: OrderCardSpec[] = [
     en: 'Sustenance',
     summerHe: 'בָּרְכֵנוּ',
     summerTr: 'Barechenu',
+    ashkenazHe: 'בָּרֵךְ עָלֵינוּ',
+    ashkenazTr: 'Barech Aleinu',
   },
   { id: 'kibbutz-galuyot', order: 10, groupId: 'middle-thirteen', he: 'תְּקַע בְּשׁוֹפָר', tr: 'Teka B’Shofar', en: 'Ingathering' },
   { id: 'din', order: 11, groupId: 'middle-thirteen', he: 'הָשִׁיבָה שׁוֹפְטֵינוּ', tr: 'Hashivah', en: 'Justice' },
-  { id: 'minim', order: 12, groupId: 'middle-thirteen', he: 'לַמִּינִים', tr: 'LaMinim', en: 'Against Evil' },
+  {
+    id: 'minim',
+    order: 12,
+    groupId: 'middle-thirteen',
+    he: 'לַמִּינִים',
+    tr: 'LaMinim',
+    en: 'Against Evil',
+    ashkenazHe: 'וְלַמַּלְשִׁינִים',
+    ashkenazTr: 'V’laMalshinim',
+  },
   { id: 'tzaddikim', order: 13, groupId: 'middle-thirteen', he: 'עַל הַצַּדִּיקִים', tr: 'Al HaTzaddikim', en: 'The Righteous' },
-  { id: 'yerushalayim', order: 14, groupId: 'middle-thirteen', he: 'תִּשְׁכּוֹן', tr: 'Tishkon', en: 'Jerusalem' },
+  {
+    id: 'yerushalayim',
+    order: 14,
+    groupId: 'middle-thirteen',
+    he: 'תִּשְׁכּוֹן',
+    tr: 'Tishkon',
+    en: 'Jerusalem',
+    ashkenazHe: 'וְלִירוּשָׁלַיִם',
+    ashkenazTr: 'V’liYerushalayim',
+  },
   { id: 'mashiach', order: 15, groupId: 'middle-thirteen', he: 'אֶת צֶמַח דָּוִד', tr: 'Et Tzemach David', en: 'Mashiach' },
   { id: 'shema-koleinu', order: 16, groupId: 'middle-thirteen', he: 'שְׁמַע קוֹלֵנוּ', tr: 'Shema Koleinu', en: 'Hear Our Voice' },
   { id: 'retzei', order: 17, groupId: 'last-three', he: 'רְצֵה', tr: 'Retzei', en: 'Temple Service' },
@@ -87,12 +118,21 @@ export function buildAmidahOrderCards(
   season: SeasonOption,
 ): AmidahOrderCard[] {
   const validIds = new Set(prayer.sections.map((s) => s.id));
+  const isAshkenaz = prayer.nusach === 'ashkenaz';
   return ORDER_CARD_SPECS.filter((s) => validIds.has(s.id)).map((spec) => ({
     id: spec.id,
     order: spec.order,
     groupId: spec.groupId,
-    he: season === 'summer' && spec.summerHe ? spec.summerHe : spec.he,
-    tr: season === 'summer' && spec.summerTr ? spec.summerTr : spec.tr,
+    he: isAshkenaz && spec.ashkenazHe
+      ? spec.ashkenazHe
+      : season === 'summer' && spec.summerHe
+        ? spec.summerHe
+        : spec.he,
+    tr: isAshkenaz && spec.ashkenazTr
+      ? spec.ashkenazTr
+      : season === 'summer' && spec.summerTr
+        ? spec.summerTr
+        : spec.tr,
     en: spec.en,
   }));
 }

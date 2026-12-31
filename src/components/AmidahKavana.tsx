@@ -13,6 +13,7 @@ import {
   type AmidahSourceModalEntry,
 } from '../data/amidahKavana';
 import type {
+  AmidahServiceOption,
   BetRafePronunciation,
   PrayerSection,
   PrayerSegment,
@@ -625,6 +626,7 @@ export function AmidahBlessingCard({
   kavana,
   open,
   season,
+  amidahService = 'shacharit',
   specialDay,
   betRafePronunciation = 'v',
   onOpenSource,
@@ -632,13 +634,14 @@ export function AmidahBlessingCard({
   kavana: AmidahSectionKavana;
   open: boolean;
   season: SeasonOption;
+  amidahService?: AmidahServiceOption;
   specialDay: SpecialDay;
   betRafePronunciation?: BetRafePronunciation;
   onOpenSource: (key: AmidahSourceKey) => void;
 }) {
   const activeNotes = kavana.conditionalNotes
     ? (Object.entries(kavana.conditionalNotes) as [SegmentCondition, string][]).filter(([cond]) =>
-        isConditionActive(cond, season, specialDay),
+        isConditionActive(cond, season, specialDay, amidahService),
       )
     : [];
 
@@ -1118,6 +1121,7 @@ export function AmidahFocusView({
   activeIndex,
   onChangeIndex,
   season,
+  amidahService = 'shacharit',
   specialDay,
   hebrewFontClass,
   showNikud,
@@ -1136,6 +1140,7 @@ export function AmidahFocusView({
   activeIndex: number;
   onChangeIndex: (index: number) => void;
   season: SeasonOption;
+  amidahService?: AmidahServiceOption;
   specialDay: SpecialDay;
   hebrewFontClass: string;
   showNikud: boolean;
@@ -1199,11 +1204,11 @@ export function AmidahFocusView({
   if (!section || !kavana) return null;
 
   const visibleSegments = section.segments.filter((segment) =>
-    isConditionActive(segment.when, season, specialDay),
+    isConditionActive(segment.when, season, specialDay, amidahService),
   );
   const activeNotes = kavana.conditionalNotes
     ? (Object.entries(kavana.conditionalNotes) as [SegmentCondition, string][]).filter(([cond]) =>
-        isConditionActive(cond, season, specialDay),
+        isConditionActive(cond, season, specialDay, amidahService),
       )
     : [];
 

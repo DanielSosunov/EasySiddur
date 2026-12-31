@@ -11,11 +11,11 @@ import { SettingsPage } from './components/SettingsPage';
 import { ShareStoryModal, type ShareMilestone } from './components/ShareStoryModal';
 import { ShemaCosmicBackdrop } from './components/ShemaKavana';
 import { TopBar, type AmidahViewMode, type AppView } from './components/TopBar';
-import { getPrayer } from './data/prayers';
+import { getFirstAvailablePrayer, getPrayer, hasAshkenaziTranslit, isPrayerAvailable } from './data/prayers';
 import type { AmidahReaderMode } from './data/amidahKavana';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import type { Flashcard, FlashcardProgressMap } from './types/flashcard';
-import type { PrayerId, ReaderSettings, SpecialDay } from './types/prayer';
+import type { NusachId, PrayerId, ReaderSettings, SpecialDay } from './types/prayer';
 import {
   DEFAULT_GAME_STATS,
   DEFAULT_SETTINGS,
@@ -200,12 +200,15 @@ export default function App() {
     [gameStats.studyDays, flashcardProgress],
   );
 
-  // Normalize persisted nusach to Edot HaMizrach while other nusachs are removed
+  // Keep persisted prayer valid for the active nusach
   useEffect(() => {
-    if (settings.nusach !== 'edot-hamizrach') {
-      setSettings((prev) => ({ ...prev, nusach: 'edot-hamizrach' }));
+    if (!isPrayerAvailable(settings.nusach, settings.prayer)) {
+      setSettings((prev) => ({
+        ...prev,
+        prayer: getFirstAvailablePrayer(prev.nusach),
+      }));
     }
-  }, [settings.nusach, setSettings]);
+  }, [settings.nusach, settings.prayer, setSettings]);
 
   // Sync initial route prayer if present in URL
   useEffect(() => {
@@ -408,6 +411,34 @@ export default function App() {
     setSettings((prev) => ({ ...prev, ...patch }));
   };
 
+  const handleSelectNusach = useCallback(
+    (nusach: NusachId) => {
+      setSettings((prev) => {
+        if (prev.nusach === nusach) return prev;
+        if (nusach === 'ashkenaz') {
+          const nextPrayer = isPrayerAvailable('ashkenaz', prev.prayer)
+            ? prev.prayer
+            : getFirstAvailablePrayer('ashkenaz');
+          return {
+            ...prev,
+            nusach: 'ashkenaz',
+            prayer: nextPrayer,
+            betRafePronunciation: 'ashkenazi',
+          };
+        }
+        return {
+          ...prev,
+          nusach: 'edot-hamizrach',
+          betRafePronunciation:
+            (prev.betRafePronunciation ?? 'v') === 'ashkenazi'
+              ? 'v'
+              : prev.betRafePronunciation,
+        };
+      });
+    },
+    [setSettings],
+  );
+
   const toggleLayer = (layer: 'showHebrew' | 'showTranslit' | 'showEnglish') => {
     setSettings((prev) => {
       const nextValue = !prev[layer];
@@ -607,6 +638,7 @@ export default function App() {
             updateSettings({ prayer });
             setActiveView('pray');
           }}
+          onSelectNusach={handleSelectNusach}
         />
       </div>
 
@@ -647,6 +679,7 @@ export default function App() {
           scrollTargetSection={scrollTargetSection}
           onClearScrollTarget={() => setScrollTargetSection(null)}
           onChangeSeason={(season) => updateSettings({ season })}
+          onChangeAmidahService={(amidahService) => updateSettings({ amidahService })}
           onChangeSpecialDay={(specialDay) => updateSettings({ specialDay })}
           shemaKavana={shemaKavana}
           onToggleShemaKavana={() => setShemaKavana((prev) => !prev)}
@@ -719,7 +752,9 @@ export default function App() {
       ) : activeView === 'settings' ? (
         <SettingsPage
           settings={settings}
+          ashkenaziAvailable={hasAshkenaziTranslit(activePrayer)}
           onUpdate={updateSettings}
+          onSelectNusach={handleSelectNusach}
           onToggleLayer={toggleLayer}
           onToggleDark={() => updateSettings({ darkMode: !settings.darkMode })}
           onPrint={() => window.print()}

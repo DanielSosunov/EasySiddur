@@ -50,7 +50,7 @@ export function getHebrewVEvents(he: string): HebrewVEvent[] {
 }
 
 function applyVEvents(tr: string, events: HebrewVEvent[], mode: BetRafePronunciation): string {
-  if (mode === 'v' || events.length === 0) return tr;
+  if (mode !== 'b' || events.length === 0) return tr;
   let idx = 0;
   return tr.replace(/[vV]/g, (ch) => {
     const event = events[idx++];
@@ -63,17 +63,25 @@ export function formatWordTranslit(
   he: string,
   tr: string,
   mode: BetRafePronunciation = 'v',
+  trAshk?: string,
 ): string {
+  if (mode === 'ashkenazi') return trAshk ?? tr;
   if (mode === 'v') return tr;
   return applyVEvents(tr, getHebrewVEvents(he), mode);
 }
 
 export function formatSegmentTranslit(
-  words: Pick<WordToken, 'he' | 'tr'>[],
+  words: Pick<WordToken, 'he' | 'tr' | 'trAshk'>[],
   tr: string | undefined,
   mode: BetRafePronunciation = 'v',
+  trAshk?: string,
 ): string {
   const source = tr ?? words.map((w) => w.tr).join(' ');
+  if (mode === 'ashkenazi') {
+    if (trAshk) return trAshk;
+    if (words.some((w) => w.trAshk)) return words.map((w) => w.trAshk ?? w.tr).join(' ');
+    return source;
+  }
   if (mode === 'v') return source;
 
   const events = words.flatMap((w) => getHebrewVEvents(w.he));
@@ -103,19 +111,44 @@ const LABEL_BET_RAFE_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bke-VOD\b/g, 'ke-BOD'],
 ];
 
+const LABEL_ASHKENAZI_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/\bKriat\b/g, 'Krias'],
+  [/\b([Vv])(e?['’])ahavta\b/g, '$1$2ohavto'],
+  [/\b([Vv])(['’])haya\b/g, '$1$2hoyo'],
+  [/\b([Tt])zitzit\b/g, '$1zitzis'],
+  [/\bBirkat\b/g, 'Birkas'],
+  [/\bBirkot\b/g, 'Birkos'],
+  [/\bVeitecha\b/g, 'Veisecho'],
+  [/\bveitecha\b/g, 'veisecho'],
+  [/\bAvot\b/g, 'Avos'],
+  [/\bGevurot\b/g, 'Gevuros'],
+  [/\bTeshuvah\b/g, 'Teshuvoh'],
+  [/\bSelichah\b/g, 'Selichoh'],
+  [/\bGeulah\b/g, 'Geuloh'],
+  [/\bRefuah\b/g, 'Refuoh'],
+  [/\bKedusha\b/g, 'Kedushoh'],
+  [/\bKedushat\b/g, 'Kedushas'],
+  [/\bDaat\b/g, 'Daas'],
+  [/\bHashivah\b/g, 'Hoshivoh'],
+  [/\bAtah\b/g, 'Atoh'],
+  [/\bYa’aleh V’yavo\b/g, 'Ya’aleh V’yovo'],
+  [/\bHavdalah\b/g, 'Havdoloh'],
+];
+
 /**
- * Applies the soft-bet (ב without dagesh) pronunciation toggle to UI labels,
- * titles, pills, badges, and kavana notes. Only targets verified soft-ב Hebrew
- * transliterations; vav (ו) words like V’haya, Vayomer, David, Kavana, and
- * Mitzvot stay 'v'.
+ * Applies the selected pronunciation toggle to UI labels, titles, pills,
+ * badges, and kavana notes. 'b' targets verified soft-ב Hebrew transliterations
+ * (vav words stay 'v'); 'ashkenazi' updates Ashkenazi-authored labels.
  */
 export function formatLabelTranslit(
   text: string,
   mode: BetRafePronunciation = 'v',
 ): string {
   if (mode === 'v') return text;
+  const rules =
+    mode === 'ashkenazi' ? LABEL_ASHKENAZI_REPLACEMENTS : LABEL_BET_RAFE_REPLACEMENTS;
   let result = text;
-  for (const [pattern, replacement] of LABEL_BET_RAFE_REPLACEMENTS) {
+  for (const [pattern, replacement] of rules) {
     result = result.replace(pattern, replacement);
   }
   return result;

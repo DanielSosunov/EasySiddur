@@ -1,10 +1,13 @@
 import { AlignRight, ArrowLeft, LayoutGrid, Moon, Printer, RotateCcw, Sun } from 'lucide-react';
 import { useState } from 'react';
-import type { BetRafePronunciation, HebrewFont, ReaderSettings, TextScale } from '../types/prayer';
+import { NUSACH_OPTIONS } from '../data/metadata';
+import type { BetRafePronunciation, HebrewFont, NusachId, ReaderSettings, TextScale } from '../types/prayer';
 
 interface SettingsPageProps {
   settings: ReaderSettings;
+  ashkenaziAvailable: boolean;
   onUpdate: (patch: Partial<ReaderSettings>) => void;
+  onSelectNusach: (nusach: NusachId) => void;
   onToggleLayer: (layer: 'showHebrew' | 'showTranslit' | 'showEnglish') => void;
   onToggleDark: () => void;
   onPrint: () => void;
@@ -36,6 +39,12 @@ const PRONUNCIATION_OPTIONS: {
     label: 'B (Syrian / Iraqi)',
     desc: 'Traditional Syrian (Halabi/Shami) and Iraqi (Bavli) pronunciation',
   },
+  {
+    id: 'ashkenazi',
+    preview: 'e-MES',
+    label: 'Ashkenazi',
+    desc: 'Standard American Ashkenazi (“o”-style holam, ArtScroll / Metsudah convention)',
+  },
 ];
 
 const SCALE_OPTIONS: { id: TextScale; label: string }[] = [
@@ -53,7 +62,9 @@ const LAYERS: { key: 'showHebrew' | 'showTranslit' | 'showEnglish'; short: strin
 
 export function SettingsPage({
   settings,
+  ashkenaziAvailable,
   onUpdate,
+  onSelectNusach,
   onToggleLayer,
   onToggleDark,
   onPrint,
@@ -85,6 +96,43 @@ export function SettingsPage({
       </div>
 
       <div className="rounded-2xl border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] shadow-sm p-4 sm:p-6 grid gap-5 sm:gap-6 sm:grid-cols-2">
+        {/* Nusach (Prayer Rite) */}
+        <div className="sm:col-span-2">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-white/50 mb-2">
+            Nusach (Prayer Text)
+          </div>
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Select nusach">
+            {NUSACH_OPTIONS.map((opt) => {
+              const active = settings.nusach === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onSelectNusach(opt.id)}
+                  className={`rounded-xl border px-3 py-2.5 text-left transition-all flex items-center justify-between gap-2 ${
+                    active
+                      ? 'border-brass-500 bg-brass-500/10 text-ink-900 dark:text-white shadow-sm'
+                      : 'border-parchment-200 dark:border-white/15 hover:bg-parchment-100 dark:hover:bg-white/5 text-ink-800 dark:text-[#F1ECE2]'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs sm:text-sm font-semibold truncate">{opt.label}</div>
+                    <div className="text-[10px] sm:text-[11px] text-ink-500 dark:text-white/55 truncate mt-0.5">
+                      {opt.description}
+                    </div>
+                  </div>
+                  <span
+                    className="hebrew-text font-he-frank text-sm sm:text-base text-brass-600 dark:text-[#E2B869] shrink-0"
+                    lang="he"
+                  >
+                    {opt.hebrewLabel}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Visible Layers & Nikud */}
         <div>
           <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-white/50 mb-2">
@@ -214,42 +262,59 @@ export function SettingsPage({
           </div>
         </div>
 
-        {/* Soft Bet Pronunciation (v vs b) */}
+        {/* Pronunciation (V / B / Ashkenazi) */}
         <div>
           <div className="flex flex-wrap items-baseline justify-between gap-1 mb-2">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-white/50">
-              Pronunciation (Soft <span className="font-he-frank text-xs">ב</span>)
+              Pronunciation
             </div>
-            {!settings.showTranslit && (
+            {!settings.showTranslit ? (
               <span className="text-[10px] text-ink-500/80 dark:text-white/40">
                 Enable Translit to select this option
               </span>
+            ) : (
+              !ashkenaziAvailable && (
+                <span className="text-[10px] text-ink-500/80 dark:text-white/40">
+                  Ashkenazi available on Ashkenaz prayers
+                </span>
+              )
             )}
           </div>
-          <div className={`grid grid-cols-2 gap-1.5 ${!settings.showTranslit ? 'opacity-45' : ''}`}>
-            {PRONUNCIATION_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                disabled={!settings.showTranslit}
-                onClick={() => onUpdate({ betRafePronunciation: opt.id })}
-                title={settings.showTranslit ? opt.desc : 'Enable Translit to select pronunciation'}
-                className={`rounded-lg border px-2 py-1.5 text-center transition-all ${
-                  !settings.showTranslit ? 'cursor-not-allowed' : ''
-                } ${
-                  (settings.betRafePronunciation ?? 'v') === opt.id
-                    ? 'border-brass-500 bg-brass-500/10 text-ink-900 dark:text-white'
-                    : 'border-parchment-200 dark:border-white/15 hover:bg-parchment-100 dark:hover:bg-white/5'
-                }`}
-              >
-                <div className="font-translit text-sm font-medium leading-snug text-brass-600 dark:text-[#E2B869]">
-                  {opt.preview}
-                </div>
-                <div className="text-[10px] text-ink-500 dark:text-white/55 mt-0.5 truncate">
-                  {opt.label}
-                </div>
-              </button>
-            ))}
+          <div className={`grid grid-cols-3 gap-1.5 ${!settings.showTranslit ? 'opacity-45' : ''}`}>
+            {PRONUNCIATION_OPTIONS.map((opt) => {
+              const isDisabled =
+                !settings.showTranslit || (opt.id === 'ashkenazi' && !ashkenaziAvailable);
+              const isActive = (settings.betRafePronunciation ?? 'v') === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  disabled={isDisabled}
+                  onClick={() => onUpdate({ betRafePronunciation: opt.id })}
+                  title={
+                    !settings.showTranslit
+                      ? 'Enable Translit to select pronunciation'
+                      : opt.id === 'ashkenazi' && !ashkenaziAvailable
+                        ? 'Switch to an Ashkenaz prayer for Ashkenazi pronunciation'
+                        : opt.desc
+                  }
+                  className={`rounded-lg border px-1.5 py-1.5 text-center transition-all ${
+                    isDisabled ? 'cursor-not-allowed opacity-50' : ''
+                  } ${
+                    isActive
+                      ? 'border-brass-500 bg-brass-500/10 text-ink-900 dark:text-white'
+                      : 'border-parchment-200 dark:border-white/15 hover:bg-parchment-100 dark:hover:bg-white/5'
+                  }`}
+                >
+                  <div className="font-translit text-xs sm:text-sm font-medium leading-snug text-brass-600 dark:text-[#E2B869] truncate">
+                    {opt.preview}
+                  </div>
+                  <div className="text-[10px] text-ink-500 dark:text-white/55 mt-0.5 truncate">
+                    {opt.label}
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
 

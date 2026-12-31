@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PRAYER_OPTIONS } from '../data/metadata';
+import { isPrayerAvailable } from '../data/prayers';
 import type {
   Flashcard,
   FlashcardProgress,
@@ -488,7 +489,7 @@ export function FlashcardSession({
 
   const betMode = settings.betRafePronunciation ?? 'v';
   const translitText = activeCard
-    ? formatWordTranslit(activeCard.he, activeCard.tr, betMode)
+    ? formatWordTranslit(activeCard.he, activeCard.tr, betMode, activeCard.trAshk)
     : '';
 
   const triggerShare = () => {
@@ -564,7 +565,9 @@ export function FlashcardSession({
               aria-label="Select prayer to study"
               className="max-w-full rounded-lg border border-parchment-200 dark:border-white/15 bg-white dark:bg-[#1C1A17] px-2.5 py-1.5 text-xs font-medium text-ink-800 dark:text-[#F1ECE2] focus:outline-none focus:ring-2 focus:ring-brass-500/40"
             >
-              {PRAYER_OPTIONS.filter((p) => p.available).map((p) => (
+              {PRAYER_OPTIONS.filter(
+                (p) => p.available && isPrayerAvailable(settings.nusach, p.id),
+              ).map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.label}
                 </option>
@@ -1227,7 +1230,7 @@ export function FlashcardSession({
                             {settings.showNikud ? card.he : stripNikud(card.he)}
                           </span>
                           <span className="text-xs font-medium text-brass-600 dark:text-[#E2B869]">
-                            {formatWordTranslit(card.he, card.tr, betMode)}
+                            {formatWordTranslit(card.he, card.tr, betMode, card.trAshk)}
                           </span>
                         </div>
                         <p className="text-xs text-ink-600 dark:text-white/70 truncate">

@@ -24,6 +24,7 @@ import {
 import type { AshreiSourceKey } from '../data/ashreiVisualization';
 import { getNusachMeta } from '../data/metadata';
 import type {
+  AmidahServiceOption,
   HebrewFont,
   Prayer,
   PrayerSegment,
@@ -77,6 +78,7 @@ interface PrayerReaderProps {
   scrollTargetSection?: string | null;
   onClearScrollTarget?: () => void;
   onChangeSeason: (season: SeasonOption) => void;
+  onChangeAmidahService?: (service: AmidahServiceOption) => void;
   onChangeSpecialDay: (day: SpecialDay) => void;
   shemaKavana?: boolean;
   onToggleShemaKavana?: () => void;
@@ -152,6 +154,7 @@ export function PrayerReader({
   scrollTargetSection,
   onClearScrollTarget,
   onChangeSeason,
+  onChangeAmidahService,
   onChangeSpecialDay,
   shemaKavana = false,
   onToggleShemaKavana,
@@ -367,9 +370,23 @@ export function PrayerReader({
 
   const isCosmic = prayer.id === 'shema' && isShemaCosmic;
   const isPeekHelpful = !settings.showTranslit || !settings.showEnglish;
-  const visibleSections = prayer.sections.filter((section) =>
-    isConditionActive(section.when, settings.season, settings.specialDay),
-  );
+  const amidahService: AmidahServiceOption =
+    prayer.nusach === 'ashkenaz' ? (settings.amidahService ?? 'shacharit') : 'shacharit';
+  const visibleSections = prayer.sections
+    .filter((section) =>
+      isConditionActive(section.when, settings.season, settings.specialDay, amidahService),
+    )
+    .map((section) =>
+      prayer.nusach === 'ashkenaz' &&
+      section.id === 'sim-shalom' &&
+      amidahService === 'minchah-maariv'
+        ? {
+            ...section,
+            titleHe: 'שָׁלוֹם רַב',
+            titleEn: '19. Shalom Rav (Peace)',
+          }
+        : section,
+    );
 
   useEffect(() => {
     if (!isAmidahFocus || !scrollTargetSection) return;
@@ -441,6 +458,8 @@ export function PrayerReader({
   const shortSpecialDay = activeSpecialDayLabel.replace(/\s*\(.*\)$/, '');
   const amidahSeasonLabel = `${settings.season === 'winter' ? 'Winter' : 'Summer'}${
     settings.specialDay === 'none' ? '' : ` · ${shortSpecialDay}`
+  }${
+    prayer.nusach === 'ashkenaz' && amidahService === 'minchah-maariv' ? ' · Shalom Rav' : ''
   }`;
 
   const renderSegmentPart = (
@@ -515,7 +534,7 @@ export function PrayerReader({
                   className={`ltr-text font-translit ${vocabTrSize} font-normal tracking-[0.01em] mt-0.5 text-brass-600 dark:text-[#E2B869]`}
                   dir="ltr"
                 >
-                  {formatWordTranslit(word.he, word.tr, betMode)}
+                  {formatWordTranslit(word.he, word.tr, betMode, word.trAshk)}
                 </span>
               )}
               {settings.showEnglish && (
@@ -872,6 +891,7 @@ export function PrayerReader({
       {prayer.id === 'ashrei' && (
         <AshreiVisualizeIntro
           open={isAshreiVisual}
+          nusach={prayer.nusach}
           showNikud={settings.showNikud}
           betRafePronunciation={betMode}
           hebrewFontClass={fontClass}
@@ -894,9 +914,11 @@ export function PrayerReader({
         <AmidahOptionsBar
           prayer={prayer}
           season={settings.season}
+          amidahService={amidahService}
           specialDay={settings.specialDay}
           betRafePronunciation={betMode}
           onChangeSeason={onChangeSeason}
+          onChangeAmidahService={onChangeAmidahService}
           onChangeSpecialDay={onChangeSpecialDay}
         />
       )}
@@ -907,6 +929,7 @@ export function PrayerReader({
           activeIndex={amidahFocusIndex}
           onChangeIndex={setAmidahFocusIndex}
           season={settings.season}
+          amidahService={amidahService}
           specialDay={settings.specialDay}
           hebrewFontClass={fontClass}
           showNikud={settings.showNikud}
@@ -1008,6 +1031,7 @@ export function PrayerReader({
                 segment.when,
                 settings.season,
                 settings.specialDay,
+                amidahService,
               ),
             );
             const showShemaKavanaCard =
@@ -1083,6 +1107,7 @@ export function PrayerReader({
                     kavana={amidahSectionKavana}
                     open={isAmidahKavana}
                     season={settings.season}
+                    amidahService={amidahService}
                     specialDay={settings.specialDay}
                     betRafePronunciation={betMode}
                     onOpenSource={setAmidahSourceModal}
@@ -1099,6 +1124,7 @@ export function PrayerReader({
                 {showShemaKavanaCard && (
                   <div className="no-print">
                     <ShemaKavana
+                      nusach={prayer.nusach}
                       showNikud={settings.showNikud}
                       betRafePronunciation={betMode}
                       hebrewFontClass={fontClass}
@@ -1327,7 +1353,7 @@ export function PrayerReader({
                               isCosmic ? 'text-[#E5C158]' : 'text-brass-600 dark:text-[#E2B869]'
                             }`}
                           >
-                            {formatSegmentTranslit(segment.words, fullTranslit, betMode)}
+                            {formatSegmentTranslit(segment.words, fullTranslit, betMode, segment.trAshk)}
                           </p>
                         )}
 
@@ -1401,7 +1427,7 @@ export function PrayerReader({
                                     }`}
                                     dir="ltr"
                                   >
-                                    {formatWordTranslit(word.he, word.tr, betMode)}
+                                    {formatWordTranslit(word.he, word.tr, betMode, word.trAshk)}
                                   </span>
                                 )}
 
@@ -1577,7 +1603,7 @@ export function PrayerReader({
 
             <div className="mt-3 space-y-1.5 ltr-text">
               <p className="font-translit text-sm font-medium text-brass-600 dark:text-[#E2B869]">
-                {formatWordTranslit(selectedWord.he, selectedWord.tr, betMode)}
+                {formatWordTranslit(selectedWord.he, selectedWord.tr, betMode, selectedWord.trAshk)}
               </p>
               <p className="text-base font-semibold text-ink-900 dark:text-[#F1ECE2]">
                 {selectedWord.en}

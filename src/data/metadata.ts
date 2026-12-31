@@ -8,6 +8,13 @@ export const NUSACH_OPTIONS: NusachMeta[] = [
     description: 'Sephardic / Mizrahi rite',
     available: true,
   },
+  {
+    id: 'ashkenaz',
+    label: 'Ashkenaz',
+    hebrewLabel: 'אַשְׁכְּנַז',
+    description: 'Ashkenazi rite',
+    available: true,
+  },
 ];
 
 export const PRAYER_OPTIONS: PrayerMeta[] = [

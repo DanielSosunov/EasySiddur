@@ -7,6 +7,7 @@ export interface Flashcard {
   id: string;
   he: string;
   tr: string;
+  trAshk?: string;
   en: string;
   sectionTitleEn: string;
   sectionId: string;

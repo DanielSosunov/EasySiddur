@@ -1,4 +1,4 @@
-import type { SeasonOption, SegmentCondition, SpecialDay } from '../types/prayer';
+import type { AmidahServiceOption, SeasonOption, SegmentCondition, SpecialDay } from '../types/prayer';
 
 export const SPECIAL_DAY_OPTIONS: { id: SpecialDay; label: string }[] = [
   { id: 'none', label: 'Regular Weekday' },
@@ -18,13 +18,20 @@ export const SPECIAL_DAY_OPTIONS: { id: SpecialDay; label: string }[] = [
  */
 export function isRegularWeekdayCondition(when: SegmentCondition | undefined): boolean {
   if (!when) return true;
-  return when === 'summer' || when === 'winter' || when === 'regular-only';
+  return (
+    when === 'summer' ||
+    when === 'winter' ||
+    when === 'regular-only' ||
+    when === 'shacharit-only' ||
+    when === 'minchah-maariv-only'
+  );
 }
 
 export function isConditionActive(
   when: SegmentCondition | undefined,
   season: SeasonOption,
   specialDay: SpecialDay,
+  service: AmidahServiceOption = 'shacharit',
 ): boolean {
   if (!when) return true;
 
@@ -59,5 +66,9 @@ export function isConditionActive(
       return specialDay === 'aseret-yemei';
     case 'regular-only':
       return specialDay !== 'aseret-yemei';
+    case 'shacharit-only':
+      return service === 'shacharit';
+    case 'minchah-maariv-only':
+      return service === 'minchah-maariv';
   }
 }

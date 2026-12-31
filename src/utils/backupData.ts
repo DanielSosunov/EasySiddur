@@ -1,9 +1,11 @@
 import { getPrayer } from '../data/prayers';
 import type { FlashcardProgress, FlashcardProgressMap } from '../types/flashcard';
 import type {
+  AmidahServiceOption,
   BetRafePronunciation,
   DisplayMode,
   HebrewFont,
+  NusachId,
   PrayerId,
   ReaderSettings,
   SeasonOption,
@@ -26,11 +28,13 @@ export const VALID_PRAYERS: readonly PrayerId[] = [
   'aleinu',
 ];
 
+const VALID_NUSACHS: readonly NusachId[] = ['edot-hamizrach', 'ashkenaz'];
 const VALID_DISPLAY_MODES: readonly DisplayMode[] = ['sentence', 'vocab'];
-const VALID_BET_RAFE_MODES: readonly BetRafePronunciation[] = ['v', 'b'];
+const VALID_BET_RAFE_MODES: readonly BetRafePronunciation[] = ['v', 'b', 'ashkenazi'];
 const VALID_HEBREW_FONTS: readonly HebrewFont[] = ['frank', 'noto', 'heebo'];
 const VALID_TEXT_SCALES: readonly TextScale[] = ['sm', 'md', 'lg', 'xl'];
 const VALID_SEASONS: readonly SeasonOption[] = ['summer', 'winter'];
+const VALID_AMIDAH_SERVICES: readonly AmidahServiceOption[] = ['shacharit', 'minchah-maariv'];
 const VALID_SPECIAL_DAYS: readonly SpecialDay[] = SPECIAL_DAY_OPTIONS.map((o) => o.id);
 
 export interface HitbodedutStats {
@@ -81,6 +85,7 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   englishTextScale: 'md',
   darkMode: false,
   season: 'winter',
+  amidahService: 'shacharit',
   specialDay: 'none',
 };
 
@@ -164,7 +169,7 @@ export function sanitizeSettings(
       : fallback.englishTextScale;
 
   const next: ReaderSettings = {
-    nusach: 'edot-hamizrach',
+    nusach: isValidOption(raw.nusach, VALID_NUSACHS) ? raw.nusach : fallback.nusach,
     prayer: isValidOption(raw.prayer, VALID_PRAYERS) ? raw.prayer : fallback.prayer,
     showHebrew: typeof raw.showHebrew === 'boolean' ? raw.showHebrew : fallback.showHebrew,
     showTranslit:
@@ -184,6 +189,9 @@ export function sanitizeSettings(
     englishTextScale,
     darkMode: typeof raw.darkMode === 'boolean' ? raw.darkMode : fallback.darkMode,
     season: isValidOption(raw.season, VALID_SEASONS) ? raw.season : fallback.season,
+    amidahService: isValidOption(raw.amidahService, VALID_AMIDAH_SERVICES)
+      ? raw.amidahService
+      : (fallback.amidahService ?? 'shacharit'),
     specialDay: isValidOption(raw.specialDay, VALID_SPECIAL_DAYS)
       ? raw.specialDay
       : fallback.specialDay,
@@ -601,22 +609,24 @@ function getScopePrefixesByPrayer(): Map<PrayerId, string[]> {
 function toCanonicalSharedCardId(rawCardId: string): string {
   const scopePrefixesByPrayer = getScopePrefixesByPrayer();
 
-  for (const prayerId of VALID_PRAYERS) {
-    const basePrefix = `edot-hamizrach:${prayerId}:`;
-    if (!rawCardId.startsWith(basePrefix)) continue;
+  for (const nusach of VALID_NUSACHS) {
+    for (const prayerId of VALID_PRAYERS) {
+      const basePrefix = `${nusach}:${prayerId}:`;
+      if (!rawCardId.startsWith(basePrefix)) continue;
 
-    let rest = rawCardId.slice(basePrefix.length);
-    const scopePrefixes = scopePrefixesByPrayer.get(prayerId) ?? [];
-    for (const scopePrefix of scopePrefixes) {
-      if (rest.startsWith(scopePrefix)) {
-        rest = rest.slice(scopePrefix.length);
-        break;
+      let rest = rawCardId.slice(basePrefix.length);
+      const scopePrefixes = scopePrefixesByPrayer.get(prayerId) ?? [];
+      for (const scopePrefix of scopePrefixes) {
+        if (rest.startsWith(scopePrefix)) {
+          rest = rest.slice(scopePrefix.length);
+          break;
+        }
       }
-    }
 
-    const normalizedWord = normalizeFlashcardHebrew(rest);
-    if (!normalizedWord) return rawCardId;
-    return `${basePrefix}${normalizedWord}`;
+      const normalizedWord = normalizeFlashcardHebrew(rest);
+      if (!normalizedWord) return rawCardId;
+      return `${basePrefix}${normalizedWord}`;
+    }
   }
 
   return rawCardId;

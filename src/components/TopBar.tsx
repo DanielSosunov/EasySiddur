@@ -1,8 +1,9 @@
 import { BarChart3, BookOpen, Coffee, Database, ExternalLink, Gamepad2, GraduationCap, HeartHandshake, Languages, LayoutGrid, ListOrdered, Map as MapIcon, Menu, MessageCircleHeart, SlidersHorizontal, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { NUSACH_OPTIONS, PRAYER_OPTIONS } from '../data/metadata';
-import type { PrayerId, ReaderSettings } from '../types/prayer';
+import { getNusachMeta, NUSACH_OPTIONS, PRAYER_OPTIONS } from '../data/metadata';
+import { isPrayerAvailable } from '../data/prayers';
+import type { NusachId, PrayerId, ReaderSettings } from '../types/prayer';
 
 export type AppView = 'pray' | 'study' | 'game-amidah' | 'alef-bet' | 'hitbodedut' | 'stats' | 'settings' | 'export-data';
 export type AmidahViewMode = 'map' | 'list' | 'order';
@@ -15,6 +16,7 @@ interface TopBarProps {
   onChangeAmidahViewMode?: (mode: AmidahViewMode) => void;
   onChangeView: (view: AppView) => void;
   onSelectPrayer: (prayer: PrayerId) => void;
+  onSelectNusach: (nusach: NusachId) => void;
 }
 
 const DEFAULT_LABEL_FONT_PX = 14;
@@ -28,6 +30,7 @@ export function TopBar({
   onChangeAmidahViewMode,
   onChangeView,
   onSelectPrayer,
+  onSelectNusach,
 }: TopBarProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [labelFontPx, setLabelFontPx] = useState(DEFAULT_LABEL_FONT_PX);
@@ -35,7 +38,7 @@ export function TopBar({
   const headerRef = useRef<HTMLDivElement>(null);
   const nusachLabelRef = useRef<HTMLSpanElement>(null);
 
-  const activeNusach = NUSACH_OPTIONS[0];
+  const activeNusach = getNusachMeta(settings.nusach);
 
   useLayoutEffect(() => {
     const header = headerRef.current;
@@ -282,31 +285,68 @@ export function TopBar({
 
                 <div className="my-2 border-t border-parchment-200 dark:border-white/10" />
 
+                <div className="px-3 pt-1 pb-1.5 flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-brass-600 dark:text-[#E2B869]">
+                    Nusach
+                  </span>
+                </div>
+                <div
+                  className="mx-1 mb-2 grid grid-cols-2 gap-1 rounded-xl bg-parchment-100 dark:bg-white/10 p-1"
+                  role="group"
+                  aria-label="Switch nusach"
+                >
+                  {NUSACH_OPTIONS.map((opt) => {
+                    const active = settings.nusach === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => onSelectNusach(opt.id)}
+                        className={`rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-all truncate ${
+                          active
+                            ? 'bg-white dark:bg-[#2A2621] text-ink-900 dark:text-white shadow-sm'
+                            : 'text-ink-600 dark:text-white/65 hover:text-ink-900 dark:hover:text-white'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
                 <div className="px-3 pt-1 pb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-brass-600 dark:text-[#E2B869]">
                   Prayers
                 </div>
 
                 {PRAYER_OPTIONS.map((p) => {
+                  const isAvailable = p.available && isPrayerAvailable(settings.nusach, p.id);
                   const isActive = activeView === 'pray' && settings.prayer === p.id;
                   return (
                     <button
                       key={p.id}
                       type="button"
-                      disabled={!p.available}
+                      disabled={!isAvailable}
                       onClick={() => {
-                        if (!p.available) return;
+                        if (!isAvailable) return;
                         onSelectPrayer(p.id);
                         setSidebarOpen(false);
                       }}
                       className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium transition-colors ${
                         isActive
                           ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-white'
-                          : p.available
+                          : isAvailable
                             ? 'text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
                             : 'opacity-55 cursor-not-allowed text-ink-500 dark:text-white/40'
                       }`}
                     >
-                      <span className="truncate min-w-0">{p.label}</span>
+                      <span className="flex items-center gap-1.5 min-w-0">
+                        <span className="truncate">{p.label}</span>
+                        {!isAvailable && (
+                          <span className="shrink-0 rounded-full bg-parchment-200/80 dark:bg-white/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-ink-500 dark:text-white/50">
+                            Soon
+                          </span>
+                        )}
+                      </span>
                       <span
                         className={`hebrew-text font-he-frank text-sm shrink-0 ${
                           isActive ? 'text-white/85' : 'text-ink-500 dark:text-white/55'
@@ -318,6 +358,21 @@ export function TopBar({
                     </button>
                   );
                 })}
+
+                {settings.nusach !== 'edot-hamizrach' &&
+                  PRAYER_OPTIONS.some((p) => p.available && !isPrayerAvailable(settings.nusach, p.id)) && (
+                    <p className="px-3 pt-1 pb-0.5 text-[11px] leading-snug text-ink-500 dark:text-white/50">
+                      Switch to{' '}
+                      <button
+                        type="button"
+                        onClick={() => onSelectNusach('edot-hamizrach')}
+                        className="font-semibold text-brass-600 dark:text-[#E2B869] underline underline-offset-2 hover:opacity-80"
+                      >
+                        Edot HaMizrach
+                      </button>{' '}
+                      above to open all 5 prayers.
+                    </p>
+                  )}
 
                 <div className="my-2 border-t border-parchment-200 dark:border-white/10" />
 

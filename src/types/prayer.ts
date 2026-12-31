@@ -1,4 +1,4 @@
-export type NusachId = 'edot-hamizrach';
+export type NusachId = 'edot-hamizrach' | 'ashkenaz';
 
 export type PrayerId = 'birkat-hatorah' | 'shema' | 'aleinu' | 'ashrei' | 'amidah';
 
@@ -6,11 +6,13 @@ export type DisplayMode = 'sentence' | 'vocab';
 
 export type HebrewFont = 'frank' | 'noto' | 'heebo';
 
-export type BetRafePronunciation = 'v' | 'b';
+export type BetRafePronunciation = 'v' | 'b' | 'ashkenazi';
 
 export type TextScale = 'sm' | 'md' | 'lg' | 'xl';
 
 export type SeasonOption = 'summer' | 'winter';
+
+export type AmidahServiceOption = 'shacharit' | 'minchah-maariv';
 
 export type SpecialDay =
   | 'none'
@@ -36,17 +38,21 @@ export type SegmentCondition =
   | 'al-hanissim'
   | 'fast-day'
   | 'aseret-yemei'
-  | 'regular-only';
+  | 'regular-only'
+  | 'shacharit-only'
+  | 'minchah-maariv-only';
 
 export interface WordToken {
   he: string;
   tr: string;
+  trAshk?: string;
   en: string;
 }
 
 export interface PrayerSegment {
   id: string;
   tr?: string;
+  trAshk?: string;
   en: string;
   sourceRef?: string;
   /** Only show this segment when the matching season / special day is active */
@@ -125,5 +131,6 @@ export interface ReaderSettings {
   englishTextScale: TextScale;
   darkMode: boolean;
   season: SeasonOption;
+  amidahService?: AmidahServiceOption;
   specialDay: SpecialDay;
 }

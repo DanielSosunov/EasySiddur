@@ -1,26 +1,39 @@
 import { Calendar, CloudRain, Sun } from 'lucide-react';
-import type { BetRafePronunciation, Prayer, SeasonOption, SpecialDay } from '../types/prayer';
+import type {
+  AmidahServiceOption,
+  BetRafePronunciation,
+  Prayer,
+  SeasonOption,
+  SpecialDay,
+} from '../types/prayer';
 import { SPECIAL_DAY_OPTIONS } from '../utils/conditions';
 import { formatLabelTranslit } from '../utils/hebrew';
 
 interface AmidahOptionsBarProps {
   prayer: Prayer;
   season: SeasonOption;
+  amidahService?: AmidahServiceOption;
   specialDay: SpecialDay;
   betRafePronunciation?: BetRafePronunciation;
   onChangeSeason: (season: SeasonOption) => void;
+  onChangeAmidahService?: (service: AmidahServiceOption) => void;
   onChangeSpecialDay: (day: SpecialDay) => void;
 }
 
 export function AmidahOptionsBar({
   prayer,
   season,
+  amidahService = 'shacharit',
   specialDay,
   betRafePronunciation = 'v',
   onChangeSeason,
+  onChangeAmidahService,
   onChangeSpecialDay,
 }: AmidahOptionsBarProps) {
   if (!prayer.supportsSeasons) return null;
+
+  const showServiceToggle =
+    prayer.nusach === 'ashkenaz' && prayer.id === 'amidah' && Boolean(onChangeAmidahService);
 
   return (
     <div className="no-print mb-7 rounded-2xl border border-parchment-200 dark:border-white/10 bg-white/85 dark:bg-[#1C1A17] p-3.5 sm:p-4 shadow-sm space-y-3">
@@ -70,6 +83,43 @@ export function AmidahOptionsBar({
               ))}
             </select>
           </label>
+        </div>
+      )}
+
+      {/* Ashkenaz-only service toggle for Sim Shalom vs Shalom Rav */}
+      {showServiceToggle && (
+        <div className="pt-2.5 border-t border-parchment-200/80 dark:border-white/10 flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-white/50">
+            Service
+          </span>
+          <div
+            className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-parchment-100 dark:bg-white/10 p-1 max-w-full"
+            role="group"
+            aria-label="Ashkenaz Amidah service"
+          >
+            <button
+              type="button"
+              onClick={() => onChangeAmidahService!('shacharit')}
+              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                amidahService === 'shacharit'
+                  ? 'bg-white dark:bg-[#2A2621] text-ink-900 dark:text-white shadow-sm'
+                  : 'text-ink-700 dark:text-white/65 hover:text-ink-900'
+              }`}
+            >
+              Shacharit (Sim Shalom)
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeAmidahService!('minchah-maariv')}
+              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                amidahService === 'minchah-maariv'
+                  ? 'bg-white dark:bg-[#2A2621] text-ink-900 dark:text-white shadow-sm'
+                  : 'text-ink-700 dark:text-white/65 hover:text-ink-900'
+              }`}
+            >
+              Minchah &amp; Maariv (Shalom Rav)
+            </button>
+          </div>
         </div>
       )}
     </div>

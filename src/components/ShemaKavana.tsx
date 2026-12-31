@@ -2,7 +2,7 @@ import { Sparkles, X } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { formatHebrew } from '../utils/hebrew';
-import type { BetRafePronunciation } from '../types/prayer';
+import type { BetRafePronunciation, NusachId } from '../types/prayer';
 
 const SOURCES = {
   posture: {
@@ -12,6 +12,13 @@ const SOURCES = {
       'Shulchan Aruch, Orach Chaim 61:5 (Covering eyes with right hand)',
       'Kaf HaChaim 61:14 & Ben Ish Chai (5 fingers = 5 Gevurot)',
       'Kaf HaChaim 24:5 & Ben Ish Chai (Gathering all 4 tzitzit in left hand over heart)',
+    ],
+  },
+  elMelech: {
+    title: 'אֵל מֶלֶךְ נֶאֱמָן (El Melech Ne’eman)',
+    refs: [
+      'Shulchan Aruch, Orach Chaim 61:3 (245 words of Shema + 3 words = 248, matching the 248 limbs of the body)',
+      'Rema, Orach Chaim 61:3 (Recited when praying without a minyan; initials spell אמן — Amen)',
     ],
   },
   echad: {
@@ -33,6 +40,7 @@ const SOURCES = {
 type SourceKey = keyof typeof SOURCES;
 
 interface ShemaKavanaProps {
+  nusach?: NusachId;
   showNikud?: boolean;
   betRafePronunciation?: BetRafePronunciation;
   hebrewFontClass?: string;
@@ -131,6 +139,7 @@ export function ShemaCosmicBackdrop({
 }
 
 export default function ShemaKavana({
+  nusach = 'edot-hamizrach',
   showNikud = true,
   betRafePronunciation = 'v',
   hebrewFontClass = 'font-he-frank',
@@ -291,6 +300,53 @@ export default function ShemaKavana({
             </div>
           </div>
 
+        {/* Ashkenaz Optional Opening (El Melech Ne'eman — without a minyan) */}
+        {nusach === 'ashkenaz' && (
+          <div className="mb-6 rounded-2xl bg-[#111424]/70 backdrop-blur-md border border-[#D4AF37]/20 p-4 sm:p-5">
+            <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 mb-2">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.15em] text-[#E5C158]">
+                  Without a Minyan • Optional Opening
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setActiveModal('elMelech')}
+                  className="text-[11px] text-[#A5A0B8] hover:text-[#E5C158] underline underline-offset-2 transition-colors"
+                >
+                  Sources
+                </button>
+              </div>
+              <div
+                className={`hebrew-text ${hebrewFontClass} text-xl sm:text-2xl text-[#FAF6EE] text-right`}
+                lang="he"
+                dir="rtl"
+              >
+                {formatHebrew('אֵל מֶלֶךְ נֶאֱמָן:', showNikud)}
+              </div>
+            </div>
+
+            <p className="text-base sm:text-lg text-[#E5C158] font-medium tracking-wide mb-1 leading-snug">
+              {betRafePronunciation === 'ashkenazi'
+                ? 'Eil ME-lech ne-e-MON'
+                : 'el ME-lech ne-e-MAN'}
+            </p>
+            <p className="text-sm sm:text-base text-[#E6E1D6]">
+              God, faithful King.
+            </p>
+            <p className="text-xs text-[#A5A0B8] italic mt-2 leading-relaxed">
+              • Say these 3 words only when praying without a minyan. Their initials spell{' '}
+              <span className="text-[#FAF6EE] not-italic font-semibold">
+                {formatHebrew('אמן', false)}
+              </span>{' '}
+              (Amen), completing the 248 words of Shema (245 + 3). With a minyan, skip these and count the chazzan’s repeat of{' '}
+              <span className={`hebrew-text ${hebrewFontClass} text-sm not-italic text-[#FAF6EE]`} lang="he" dir="rtl">
+                {formatHebrew('ה׳ אֱלֹהֵיכֶם אֱמֶת', showNikud)}
+              </span>{' '}
+              at the end instead.
+            </p>
+          </div>
+        )}
+
         {/* PHASE 2: The Declaration */}
         <div className="mb-7">
           <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 mb-2.5">
@@ -313,7 +369,9 @@ export default function ShemaKavana({
           </div>
 
           <p className="text-base sm:text-lg text-[#E5C158] font-medium tracking-wide mb-1 leading-snug">
-            she-MA yis-ra-EL A-do-NAI E-lo-HEI-nu A-do-NAI e-CHAD
+            {betRafePronunciation === 'ashkenazi'
+              ? 'sh’MA yis-ro-EIL A-do-NOY E-lo-HEI-nu A-do-NOY e-CHOD'
+              : 'she-MA yis-ra-EL A-do-NAI E-lo-HEI-nu A-do-NAI e-CHAD'}
           </p>
           <p className="text-sm sm:text-base text-[#E6E1D6]">
             Hear, O Israel: the Lord is our God, the Lord is One.{' '}
@@ -433,7 +491,9 @@ export default function ShemaKavana({
           </div>
 
           <p className="text-base sm:text-lg text-[#E5C158] font-medium tracking-wide mb-1 leading-snug">
-            ba-RUCH shem {betRafePronunciation === 'b' ? 'ke-BOD' : 'ke-VOD'} mal-chu-TO le-o-LAM va-ED
+            {betRafePronunciation === 'ashkenazi'
+              ? 'BO-ruch sheim k’VOD mal-CHU-so l’O-lom vo-ED'
+              : `ba-RUCH shem ${betRafePronunciation === 'b' ? 'ke-BOD' : 'ke-VOD'} mal-chu-TO le-o-LAM va-ED`}
           </p>
           <p className="text-sm sm:text-base text-[#E6E1D6]">
             Blessed be the Name of His glorious kingdom forever and ever.
@@ -478,7 +538,12 @@ export default function ShemaKavana({
           <div className="h-px flex-1 bg-[#232742]/70" />
           <span>
             Open Eyes • Lower Hand • Continue to{' '}
-            {betRafePronunciation === 'b' ? 'Ve’ahabta' : 'Ve’ahavta'} Below
+            {betRafePronunciation === 'ashkenazi'
+              ? 'V’ohavto'
+              : betRafePronunciation === 'b'
+                ? 'Ve’ahabta'
+                : 'Ve’ahavta'}{' '}
+            Below
           </span>
           <div className="h-px flex-1 bg-[#232742]/70" />
         </div>

@@ -79,7 +79,7 @@ export const ALEINU_SOURCE_MODALS = {
           'And Yehoshua arranged this great praise when he conquered Yericho. … And he hinted to the name, Yehoshua, at the beginning of the ideas [there]. But due to his great humility, he did not hint to his full name, but rather Hoshea; and he did not inscribe it in order, but rather backwards in this way: The ayin of aleinu, the shin of she\'lo samenu, the vav of ve\'anachnu mistachavim, etc., the hay of hu Eloheinu, etc.',
       },
     ],
-    note: 'Seder HaYom cites the closing dalet of Al Ken from “Timlokh bekavod.” In Edot HaMizrach, Al Ken ends with “u-shemo Echad” (also ending in dalet), followed by Shema ending in “Echad.”',
+    note: 'Seder HaYom cites the closing dalet of Al Ken from “Timlokh bekavod.” In Edot HaMizrach, Al Ken ends with “u-shemo Echad” (also ending in dalet), followed by Shema ending in “Echad.” In Ashkenaz, Al Ken ends right at “u-shemo Echad.”',
   },
   zechariah: {
     title: 'One God · One Name',

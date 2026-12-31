@@ -7,7 +7,7 @@ import {
   type AshreiSimpleVerse,
   type AshreiSourceKey,
 } from '../data/ashreiVisualization';
-import type { BetRafePronunciation } from '../types/prayer';
+import type { BetRafePronunciation, NusachId } from '../types/prayer';
 import { formatLabelTranslit } from '../utils/hebrew';
 
 export const ASHREI_VERSE_MAP: ReadonlyMap<string, AshreiSimpleVerse> = new Map(
@@ -37,17 +37,20 @@ function SmoothCollapse({
 
 export function AshreiVisualizeIntro({
   open,
+  nusach = 'edot-hamizrach',
   betRafePronunciation = 'v',
   onOpenSources,
   onJumpToFocus,
 }: {
   open: boolean;
+  nusach?: NusachId;
   showNikud: boolean;
   betRafePronunciation?: BetRafePronunciation;
   hebrewFontClass: string;
   onOpenSources: (key: AshreiSourceKey) => void;
   onJumpToFocus: () => void;
 }) {
+  const isAshkenaz = nusach === 'ashkenaz';
   return (
     <SmoothCollapse open={open}>
       <div className="no-print pb-7 space-y-4">
@@ -69,10 +72,10 @@ export function AshreiVisualizeIntro({
           <div className="grid grid-cols-1 sm:grid-cols-[1fr_1.2fr_0.85fr] gap-2 mb-3.5">
             <div className="rounded-xl bg-parchment-50 dark:bg-[#141311] border border-parchment-200/80 dark:border-white/10 px-3 py-2 text-center sm:text-left">
               <div className="text-[10px] font-bold uppercase tracking-wider text-ink-500 dark:text-white/45">
-                Opening (3 verses)
+                {isAshkenaz ? 'Opening (2 verses)' : 'Opening (3 verses)'}
               </div>
               <div className="text-xs font-semibold text-ink-900 dark:text-[#F1ECE2] mt-0.5">
-                Ps. 33:22 · 84:5 · 144:15
+                {isAshkenaz ? 'Ps. 84:5 · 144:15' : 'Ps. 33:22 · 84:5 · 144:15'}
               </div>
             </div>
             <div className="rounded-xl bg-brass-500/[0.08] dark:bg-brass-500/15 border border-brass-500/35 px-3 py-2 text-center sm:text-left">

@@ -200,6 +200,7 @@ export function buildFlashcardDeck(prayer: Prayer, filterId?: string): Flashcard
           id: `${prayer.nusach}:${prayer.id}:${key}`,
           he: key,
           tr: word.tr,
+          ...(word.trAshk ? { trAshk: word.trAshk } : {}),
           en: word.en,
           sectionTitleEn: section.titleEn,
           sectionId: section.id,
