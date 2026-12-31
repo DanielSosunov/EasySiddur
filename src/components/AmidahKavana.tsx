@@ -1124,6 +1124,9 @@ export function AmidahFocusView({
   onToggleSeasonBar,
   onOpenSource,
   renderSegmentBlock,
+  timerTopButton,
+  timerOpeningLine,
+  timerClosingLine,
 }: {
   sections: PrayerSection[];
   activeIndex: number;
@@ -1138,6 +1141,9 @@ export function AmidahFocusView({
   onToggleSeasonBar: () => void;
   onOpenSource: (key: AmidahSourceKey) => void;
   renderSegmentBlock: (segment: PrayerSegment) => ReactNode;
+  timerTopButton?: ReactNode;
+  timerOpeningLine?: ReactNode;
+  timerClosingLine?: ReactNode;
 }) {
   const [browseOpen, setBrowseOpen] = useState(false);
   const [motionOn, setMotionOn] = useState(true);
@@ -1243,6 +1249,7 @@ export function AmidahFocusView({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {timerTopButton}
             <button
               type="button"
               aria-pressed={motionOn}
@@ -1386,6 +1393,9 @@ export function AmidahFocusView({
             onOpenSource={() => onOpenSource('opening')}
           />
         )}
+        {isOpening && timerOpeningLine && (
+          <div className="flex justify-center">{timerOpeningLine}</div>
+        )}
 
         {/* Clean prayer text */}
         <div className="space-y-5">
@@ -1411,6 +1421,11 @@ export function AmidahFocusView({
             );
           })}
         </div>
+        {isClosing && timerClosingLine && (
+          <div className="pt-4 border-t border-parchment-200/70 dark:border-white/10">
+            {timerClosingLine}
+          </div>
+        )}
       </article>
 
       {/* Generous, thumb-friendly sticky bottom bar so Next never takes aiming while praying */}

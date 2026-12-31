@@ -1,5 +1,18 @@
-import { Info, Network, Sparkles, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Info, Network, Sparkles, Timer, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useLocalStorage } from '../hooks/useLocalStorage';
+import type { AmidahTimerEntry, AmidahTimerStats } from '../utils/backupData';
+import {
+  AmidahFocusCompletionLine,
+  AmidahTimerInlineTrigger,
+  AmidahTimerModal,
+  computeAmidahTimerSummary,
+  getTimerElapsedSeconds,
+  MIN_AUTO_SAVE_SECONDS,
+  MIN_MANUAL_SAVE_SECONDS,
+  type AmidahLastResult,
+  type AmidahTimerSession,
+} from './AmidahTimer';
 import {
   AMIDAH_BARUCH_CUES,
   AMIDAH_KAVANA_FOOTER_SOURCES,
@@ -74,6 +87,10 @@ interface PrayerReaderProps {
   onToggleAmidahKavana?: () => void;
   amidahMode?: AmidahReaderMode;
   onChangeAmidahMode?: (mode: AmidahReaderMode) => void;
+  amidahTimerStats?: AmidahTimerStats;
+  onRecordAmidahTime?: (entry: AmidahTimerEntry) => void;
+  onDeleteAmidahTimeEntry?: (id: string) => void;
+  onResetAmidahTimerStats?: () => void;
 }
 
 const FONT_CLASS: Record<HebrewFont, string> = {
@@ -145,6 +162,10 @@ export function PrayerReader({
   onToggleAmidahKavana,
   amidahMode,
   onChangeAmidahMode,
+  amidahTimerStats,
+  onRecordAmidahTime,
+  onDeleteAmidahTimeEntry,
+  onResetAmidahTimerStats,
 }: PrayerReaderProps) {
   const nusachMeta = getNusachMeta(prayer.nusach);
   const fontClass = FONT_CLASS[settings.hebrewFont];
@@ -164,6 +185,19 @@ export function PrayerReader({
   const [amidahSourceModal, setAmidahSourceModal] = useState<AmidahSourceKey | null>(null);
   const [amidahFocusIndex, setAmidahFocusIndex] = useState(0);
   const [amidahFocusOptionsOpen, setAmidahFocusOptionsOpen] = useState(false);
+  const [amidahTimerAuto, setAmidahTimerAuto] = useLocalStorage<boolean>(
+    'siddur-learner-amidah-timer-auto-v1',
+    true,
+  );
+  const [amidahTimerSession, setAmidahTimerSession] = useState<AmidahTimerSession | null>(null);
+  const [amidahTimerLastResult, setAmidahTimerLastResult] = useState<AmidahLastResult | null>(null);
+  const [amidahTimerModalOpen, setAmidahTimerModalOpen] = useState(false);
+  const amidahTimerSessionRef = useRef<AmidahTimerSession | null>(null);
+  const prevFocusSectionIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    amidahTimerSessionRef.current = amidahTimerSession;
+  }, [amidahTimerSession]);
 
   const effectiveAmidahMode: AmidahReaderMode =
     amidahMode ?? (amidahKavana ? 'kavana' : 'read');
@@ -179,6 +213,69 @@ export function PrayerReader({
   const isAleinuVisual = prayer.id === 'aleinu' && aleinuKavana;
   const isAmidahKavana = prayer.id === 'amidah' && effectiveAmidahMode === 'kavana';
   const isAmidahFocus = prayer.id === 'amidah' && effectiveAmidahMode === 'focus';
+  const amidahTimerEntries = amidahTimerStats?.entries ?? [];
+  const amidahTimerAvg =
+    amidahTimerEntries.length > 0
+      ? computeAmidahTimerSummary(amidahTimerEntries).avgSeconds
+      : null;
+
+  const startAmidahTimer = (modeOverride?: AmidahReaderMode) => {
+    setAmidahTimerLastResult(null);
+    setAmidahTimerSession({
+      startedAtMs: Date.now(),
+      accumulatedPausedMs: 0,
+      pausedAtMs: null,
+      mode: modeOverride ?? effectiveAmidahMode,
+    });
+  };
+
+  const togglePauseAmidahTimer = () => {
+    setAmidahTimerSession((prev) => {
+      if (!prev) return null;
+      const now = Date.now();
+      if (prev.pausedAtMs !== null) {
+        return {
+          ...prev,
+          accumulatedPausedMs: prev.accumulatedPausedMs + Math.max(0, now - prev.pausedAtMs),
+          pausedAtMs: null,
+        };
+      }
+      return { ...prev, pausedAtMs: now };
+    });
+  };
+
+  const finishAmidahTimer = (minSeconds: number) => {
+    const active = amidahTimerSessionRef.current;
+    if (!active) return;
+    const elapsed = getTimerElapsedSeconds(active);
+    setAmidahTimerSession(null);
+    if (elapsed < minSeconds) {
+      setAmidahTimerLastResult({ status: 'skipped-short', durationSeconds: elapsed });
+      return;
+    }
+    const completedAt = new Date().toISOString();
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    onRecordAmidahTime?.({
+      id,
+      completedAt,
+      durationSeconds: elapsed,
+      mode: active.mode,
+      season: settings.season,
+      specialDay: settings.specialDay,
+    });
+    setAmidahTimerLastResult({ status: 'saved', durationSeconds: elapsed, entryId: id });
+  };
+
+  const discardAmidahTimer = () => {
+    setAmidahTimerSession(null);
+  };
+
+  const undoLastAmidahTimer = () => {
+    if (amidahTimerLastResult?.entryId) {
+      onDeleteAmidahTimeEntry?.(amidahTimerLastResult.entryId);
+    }
+    setAmidahTimerLastResult(null);
+  };
   const jumpToElement = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
@@ -276,6 +373,59 @@ export function PrayerReader({
       onClearScrollTarget?.();
     }
   }, [isAmidahFocus, scrollTargetSection, visibleSections, onClearScrollTarget]);
+
+  const activeFocusSectionId = isAmidahFocus
+    ? visibleSections[Math.max(0, Math.min(amidahFocusIndex, visibleSections.length - 1))]?.id ??
+      null
+    : null;
+
+  useEffect(() => {
+    if (!isAmidahFocus) {
+      prevFocusSectionIdRef.current = null;
+      return;
+    }
+    const prevId = prevFocusSectionIdRef.current;
+    if (prevId === activeFocusSectionId) return;
+    prevFocusSectionIdRef.current = activeFocusSectionId;
+
+    if (!amidahTimerAuto) return;
+
+    if (activeFocusSectionId === 'avot' && !amidahTimerSessionRef.current) {
+      setAmidahTimerLastResult(null);
+      setAmidahTimerSession({
+        startedAtMs: Date.now(),
+        accumulatedPausedMs: 0,
+        pausedAtMs: null,
+        mode: 'focus',
+      });
+    } else if (activeFocusSectionId === 'amidah-closing' && amidahTimerSessionRef.current) {
+      const active = amidahTimerSessionRef.current;
+      const elapsed = getTimerElapsedSeconds(active);
+      setAmidahTimerSession(null);
+      if (elapsed < MIN_AUTO_SAVE_SECONDS) {
+        setAmidahTimerLastResult({ status: 'skipped-short', durationSeconds: elapsed });
+        return;
+      }
+      const completedAt = new Date().toISOString();
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      onRecordAmidahTime?.({
+        id,
+        completedAt,
+        durationSeconds: elapsed,
+        mode: active.mode,
+        season: settings.season,
+        specialDay: settings.specialDay,
+      });
+      setAmidahTimerLastResult({ status: 'saved', durationSeconds: elapsed, entryId: id });
+    }
+  }, [
+    isAmidahFocus,
+    activeFocusSectionId,
+    amidahTimerAuto,
+    onRecordAmidahTime,
+    settings.season,
+    settings.specialDay,
+  ]);
 
   const activeSpecialDayLabel =
     SPECIAL_DAY_OPTIONS.find((opt) => opt.id === settings.specialDay)?.label ??
@@ -663,6 +813,31 @@ export function PrayerReader({
                 Bow &amp; Closing Cues: {amidahBaruchCues ? 'On' : 'Off'}
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => setAmidahTimerModalOpen(true)}
+              aria-label="Open Amidah timer and statistics"
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-all duration-200 ${
+                amidahTimerSession
+                  ? 'border-brass-500/60 bg-brass-500/15 text-ink-900 dark:text-[#F6F2EA] shadow-sm'
+                  : 'border-brass-500/35 bg-white dark:bg-[#1C1A17] text-brass-600 dark:text-[#E2B869] hover:bg-brass-500/10'
+              }`}
+            >
+              <Timer className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                {amidahTimerSession
+                  ? amidahTimerSession.pausedAtMs
+                    ? 'Timer paused'
+                    : 'Timing…'
+                  : amidahTimerAvg !== null
+                    ? `Timer · ${Math.floor(amidahTimerAvg / 60)}:${String(amidahTimerAvg % 60).padStart(2, '0')} avg`
+                    : 'Timer & Stats'}
+              </span>
+              {amidahTimerSession && !amidahTimerSession.pausedAtMs && (
+                <span className="h-1.5 w-1.5 rounded-full bg-brass-500 animate-pulse" aria-hidden="true" />
+              )}
+            </button>
           </div>
         )}
 
@@ -725,12 +900,71 @@ export function PrayerReader({
           specialDay={settings.specialDay}
           hebrewFontClass={fontClass}
           showNikud={settings.showNikud}
-          isControlsDisabled={Boolean(selectedWord || amidahSourceModal)}
+          isControlsDisabled={Boolean(selectedWord || amidahSourceModal || amidahTimerModalOpen)}
           seasonBarOpen={amidahFocusOptionsOpen}
           seasonLabel={amidahSeasonLabel}
           onToggleSeasonBar={() => setAmidahFocusOptionsOpen((v) => !v)}
           onOpenSource={setAmidahSourceModal}
           renderSegmentBlock={renderAmidahFocusSegment}
+          timerTopButton={
+            <button
+              type="button"
+              onClick={() => setAmidahTimerModalOpen(true)}
+              aria-label="Amidah timer and statistics"
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold touch-manipulation transition-colors ${
+                amidahTimerSession
+                  ? 'border-brass-500/55 bg-brass-500/15 text-brass-600 dark:text-[#E2B869]'
+                  : 'border-parchment-300 dark:border-white/15 bg-parchment-100/70 dark:bg-white/[0.06] text-ink-700 dark:text-[#F1ECE2] hover:border-brass-500/45 hover:text-brass-600 dark:hover:text-[#E2B869]'
+              }`}
+            >
+              <Timer className="h-3.5 w-3.5 shrink-0 text-brass-600 dark:text-[#E2B869]" />
+              <span>
+                {amidahTimerSession
+                  ? amidahTimerSession.pausedAtMs
+                    ? 'Paused'
+                    : 'Timing'
+                  : 'Timer'}
+              </span>
+              {amidahTimerSession && !amidahTimerSession.pausedAtMs && (
+                <span
+                  className="h-1.5 w-1.5 rounded-full bg-brass-500 animate-pulse"
+                  aria-hidden="true"
+                />
+              )}
+            </button>
+          }
+          timerOpeningLine={
+            <button
+              type="button"
+              onClick={() => setAmidahTimerModalOpen(true)}
+              className="inline-flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 rounded-full border border-parchment-200 dark:border-white/12 bg-parchment-100/70 dark:bg-white/[0.04] px-3 py-1 text-[11px] text-ink-500 dark:text-white/60 hover:border-brass-500/45 hover:text-ink-900 dark:hover:text-white transition-colors"
+            >
+              <Timer className="h-3 w-3 text-brass-600 dark:text-[#E2B869] shrink-0" />
+              <span>
+                {amidahTimerAuto
+                  ? 'Auto-timer starts at Avot'
+                  : 'Timer off · tap to enable'}
+              </span>
+              {amidahTimerAvg !== null && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="tabular-nums text-brass-600 dark:text-[#E2B869] font-semibold">
+                    Avg {Math.floor(amidahTimerAvg / 60)}:{String(amidahTimerAvg % 60).padStart(2, '0')}
+                  </span>
+                </>
+              )}
+            </button>
+          }
+          timerClosingLine={
+            amidahTimerLastResult ? (
+              <AmidahFocusCompletionLine
+                result={amidahTimerLastResult}
+                avgSeconds={amidahTimerAvg}
+                onUndo={undoLastAmidahTimer}
+                onOpenStats={() => setAmidahTimerModalOpen(true)}
+              />
+            ) : undefined
+          }
         />
       )}
 
@@ -818,6 +1052,20 @@ export function PrayerReader({
                     </span>
                   </div>
                 </div>
+
+                {prayer.id === 'amidah' && !isAmidahFocus && (section.id === 'avot' || section.id === 'amidah-closing') && (
+                  <AmidahTimerInlineTrigger
+                    position={section.id === 'avot' ? 'avot' : 'closing'}
+                    session={amidahTimerSession}
+                    lastResult={amidahTimerLastResult}
+                    avgSeconds={amidahTimerAvg}
+                    onStart={() => startAmidahTimer()}
+                    onFinish={() => finishAmidahTimer(MIN_MANUAL_SAVE_SECONDS)}
+                    onDiscard={discardAmidahTimer}
+                    onUndo={undoLastAmidahTimer}
+                    onOpenStats={() => setAmidahTimerModalOpen(true)}
+                  />
+                )}
 
                 {amidahSectionKavana && section.id !== 'amidah-opening' && (
                   <AmidahBlessingCard
@@ -1339,6 +1587,34 @@ export function PrayerReader({
         sourceKey={amidahSourceModal}
         onClose={() => setAmidahSourceModal(null)}
       />
+
+      {prayer.id === 'amidah' && (
+        <AmidahTimerModal
+          open={amidahTimerModalOpen}
+          onClose={() => setAmidahTimerModalOpen(false)}
+          stats={amidahTimerStats}
+          session={amidahTimerSession}
+          autoEnabled={amidahTimerAuto}
+          onToggleAutoEnabled={() => setAmidahTimerAuto((v) => !v)}
+          season={settings.season}
+          specialDay={settings.specialDay}
+          activeMode={effectiveAmidahMode}
+          onStart={() => startAmidahTimer()}
+          onPauseToggle={togglePauseAmidahTimer}
+          onFinish={() => finishAmidahTimer(MIN_MANUAL_SAVE_SECONDS)}
+          onDiscard={discardAmidahTimer}
+          onDeleteEntry={(id) => {
+            onDeleteAmidahTimeEntry?.(id);
+            setAmidahTimerLastResult((prev) =>
+              prev?.entryId === id ? null : prev,
+            );
+          }}
+          onResetAll={() => {
+            onResetAmidahTimerStats?.();
+            setAmidahTimerLastResult(null);
+          }}
+        />
+      )}
     </main>
   );
 }

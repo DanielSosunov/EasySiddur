@@ -5,6 +5,7 @@ import { AmidahGame } from './components/AmidahGame';
 import { ExportDataPage } from './components/ExportDataPage';
 import { FlashcardSession } from './components/FlashcardSession';
 import Hitbodedut from './components/Hitbodedut';
+import { MyStatsPage } from './components/MyStatsPage';
 import { PrayerReader } from './components/PrayerReader';
 import { SettingsPage } from './components/SettingsPage';
 import { ShareStoryModal, type ShareMilestone } from './components/ShareStoryModal';
@@ -19,7 +20,9 @@ import {
   DEFAULT_GAME_STATS,
   DEFAULT_SETTINGS,
   normalizeFlashcardProgress,
+  sanitizeAmidahTimerStats,
   VALID_PRAYERS,
+  type AmidahTimerEntry,
   type GameStatsStorage,
 } from './utils/backupData';
 import {
@@ -86,6 +89,9 @@ function parseLocation(pathname: string, search = '', hash = ''): ParsedLocation
   ) {
     return { view: 'game-amidah', amidahViewMode: 'order', isShareRef };
   }
+  if (clean === '/stats' || clean === '/my-stats') {
+    return { view: 'stats', isShareRef };
+  }
   if (clean === '/settings') return { view: 'settings', isShareRef };
   if (clean === '/export-data' || clean === '/save-data') {
     return { view: 'export-data', isShareRef };
@@ -108,6 +114,7 @@ function buildPath(view: AppView, prayer: PrayerId, amidahViewMode: AmidahViewMo
   if (view === 'game-amidah') {
     return amidahViewMode === 'order' ? '/game/amidah-order' : '/game/amidah';
   }
+  if (view === 'stats') return '/stats';
   if (view === 'settings') return '/settings';
   if (view === 'export-data') return '/export-data';
   if (view === 'study') return `/study/${prayer}`;
@@ -265,8 +272,10 @@ export default function App() {
             ? amidahViewMode === 'order'
               ? 'Game - Amidah Order — Easy Siddur'
               : 'Game - Amidah — Easy Siddur'
-            : activeView === 'settings'
-              ? 'Settings — Easy Siddur'
+            : activeView === 'stats'
+              ? 'My Stats — Easy Siddur'
+              : activeView === 'settings'
+                ? 'Settings — Easy Siddur'
               : activeView === 'export-data'
                 ? 'Save Data — Easy Siddur'
                 : activeView === 'study'
@@ -283,8 +292,10 @@ export default function App() {
             ? amidahViewMode === 'order'
               ? 'Quickly sort and order all 19 blessings of the Weekday Amidah across Praise, Requests, and Thanks.'
               : 'Track your word mastery across every piece of the Weekday Amidah and jump directly into study.'
-            : activeView === 'settings'
-              ? 'Customize text layers, Hebrew font, transliteration style, text size, and appearance.'
+            : activeView === 'stats'
+              ? 'Track your Amidah timer pace, Hitbodedut personal prayer time, and daily study streaks.'
+              : activeView === 'settings'
+                ? 'Customize text layers, Hebrew font, transliteration style, text size, and appearance.'
               : activeView === 'export-data'
                 ? 'Export or import your Easy Siddur study progress, streaks, and reader settings.'
                 : `${activePrayer.titleEn} (${activePrayer.subtitle}) with Hebrew, transliteration, and English.`;
@@ -476,6 +487,46 @@ export default function App() {
     });
   }, [setGameStats]);
 
+  const recordAmidahTime = useCallback(
+    (entry: AmidahTimerEntry) => {
+      setGameStats((prev) => {
+        const nextStats = sanitizeAmidahTimerStats({
+          entries: [entry, ...(prev.amidahTimerStats?.entries ?? [])],
+        });
+        return {
+          ...prev,
+          ...(nextStats ? { amidahTimerStats: nextStats } : {}),
+        };
+      });
+    },
+    [setGameStats],
+  );
+
+  const deleteAmidahTimeEntry = useCallback(
+    (id: string) => {
+      setGameStats((prev) => {
+        const remaining = (prev.amidahTimerStats?.entries ?? []).filter((e) => e.id !== id);
+        const next = { ...prev };
+        if (remaining.length === 0) {
+          delete next.amidahTimerStats;
+        } else {
+          next.amidahTimerStats = { entries: remaining };
+        }
+        return next;
+      });
+    },
+    [setGameStats],
+  );
+
+  const resetAmidahTimerStats = useCallback(() => {
+    setGameStats((prev) => {
+      if (!prev.amidahTimerStats) return prev;
+      const next = { ...prev };
+      delete next.amidahTimerStats;
+      return next;
+    });
+  }, [setGameStats]);
+
   const handleStudyAmidahSection = (sectionId: string) => {
     updateSettings({ prayer: 'amidah' });
     setStudySectionId(sectionId);
@@ -618,6 +669,10 @@ export default function App() {
             setAmidahMode(next);
             setAmidahKavana(next === 'kavana');
           }}
+          amidahTimerStats={gameStats.amidahTimerStats}
+          onRecordAmidahTime={recordAmidahTime}
+          onDeleteAmidahTimeEntry={deleteAmidahTimeEntry}
+          onResetAmidahTimerStats={resetAmidahTimerStats}
         />
       ) : activeView === 'alef-bet' ? (
         <AlefBetPage
@@ -643,6 +698,23 @@ export default function App() {
           onReadSection={handleReadAmidahSection}
           onShareMilestone={setShareMilestone}
         />
+      ) : activeView === 'stats' ? (
+        <MyStatsPage
+          gameStats={gameStats}
+          flashcardProgress={flashcardProgress}
+          streakSummary={streakSummary}
+          onDeleteAmidahEntry={deleteAmidahTimeEntry}
+          onResetAmidahStats={resetAmidahTimerStats}
+          onResetHitbodedutStats={resetHitbodedutStats}
+          onOpenAmidah={() => {
+            updateSettings({ prayer: 'amidah' });
+            setActiveView('pray');
+          }}
+          onOpenHitbodedut={() => setActiveView('hitbodedut')}
+          onOpenStudy={() => setActiveView('study')}
+          onOpenExportData={() => setActiveView('export-data')}
+          onBackToReader={() => setActiveView('pray')}
+        />
       ) : activeView === 'settings' ? (
         <SettingsPage
           settings={settings}
@@ -655,6 +727,7 @@ export default function App() {
             setGameStats((prev) => ({
               ...DEFAULT_GAME_STATS,
               hitbodedutStats: prev.hitbodedutStats,
+              amidahTimerStats: prev.amidahTimerStats,
             }));
           }}
           onBackToReader={() => setActiveView('pray')}

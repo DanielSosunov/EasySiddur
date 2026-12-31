@@ -1,10 +1,10 @@
-import { BookOpen, Coffee, Database, ExternalLink, Gamepad2, GraduationCap, HeartHandshake, Languages, LayoutGrid, ListOrdered, Map as MapIcon, Menu, MessageCircleHeart, SlidersHorizontal, X } from 'lucide-react';
+import { BarChart3, BookOpen, Coffee, Database, ExternalLink, Gamepad2, GraduationCap, HeartHandshake, Languages, LayoutGrid, ListOrdered, Map as MapIcon, Menu, MessageCircleHeart, SlidersHorizontal, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { NUSACH_OPTIONS, PRAYER_OPTIONS } from '../data/metadata';
 import type { PrayerId, ReaderSettings } from '../types/prayer';
 
-export type AppView = 'pray' | 'study' | 'game-amidah' | 'alef-bet' | 'hitbodedut' | 'settings' | 'export-data';
+export type AppView = 'pray' | 'study' | 'game-amidah' | 'alef-bet' | 'hitbodedut' | 'stats' | 'settings' | 'export-data';
 export type AmidahViewMode = 'map' | 'list' | 'order';
 
 interface TopBarProps {
@@ -369,6 +369,22 @@ export function TopBar({
                 >
                   <MessageCircleHeart className="h-4 w-4 shrink-0" />
                   <span>Hitbodedut (Personal Prayer)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChangeView('stats');
+                    setSidebarOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors ${
+                    activeView === 'stats'
+                      ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-white'
+                      : 'text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
+                  }`}
+                >
+                  <BarChart3 className="h-4 w-4 shrink-0" />
+                  <span>My Stats</span>
                 </button>
 
                 <div className="my-2 border-t border-parchment-200 dark:border-white/10" />

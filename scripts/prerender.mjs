@@ -21,6 +21,7 @@ const ROUTES = [
   '/kabbalah/shema',
   '/kabbalah/ashrei',
   '/kabbalah/hitbodedut',
+  '/stats',
   '/settings',
 ];
 

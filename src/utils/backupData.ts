@@ -38,10 +38,26 @@ export interface HitbodedutStats {
   dailySeconds?: Record<string, number>;
 }
 
+export type AmidahTimerMode = 'read' | 'kavana' | 'focus';
+
+export interface AmidahTimerEntry {
+  id: string;
+  completedAt: string;
+  durationSeconds: number;
+  mode: AmidahTimerMode;
+  season: SeasonOption;
+  specialDay: SpecialDay;
+}
+
+export interface AmidahTimerStats {
+  entries: AmidahTimerEntry[];
+}
+
 export interface GameStatsStorage {
   studyDays: string[];
   studiedStations?: string[];
   hitbodedutStats?: HitbodedutStats;
+  amidahTimerStats?: AmidahTimerStats;
 }
 
 export const DEFAULT_GAME_STATS: GameStatsStorage = {
@@ -326,8 +342,66 @@ function mergeHitbodedutStats(
   };
 }
 
+const VALID_AMIDAH_TIMER_MODES: readonly AmidahTimerMode[] = ['read', 'kavana', 'focus'];
+const MAX_AMIDAH_TIMER_ENTRIES = 500;
+
+export function sanitizeAmidahTimerStats(raw: unknown): AmidahTimerStats | undefined {
+  if (!isPlainObject(raw) || !Array.isArray(raw.entries)) return undefined;
+  const seenIds = new Set<string>();
+  const cleaned: AmidahTimerEntry[] = [];
+
+  for (const item of raw.entries) {
+    if (!isPlainObject(item)) continue;
+    if (typeof item.completedAt !== 'string' || Number.isNaN(Date.parse(item.completedAt))) continue;
+    if (!isFiniteNumber(item.durationSeconds) || item.durationSeconds < 1 || item.durationSeconds > 14400) {
+      continue;
+    }
+    const mode = VALID_AMIDAH_TIMER_MODES.includes(item.mode as AmidahTimerMode)
+      ? (item.mode as AmidahTimerMode)
+      : 'read';
+    const season = VALID_SEASONS.includes(item.season as SeasonOption)
+      ? (item.season as SeasonOption)
+      : 'winter';
+    const specialDay = VALID_SPECIAL_DAYS.includes(item.specialDay as SpecialDay)
+      ? (item.specialDay as SpecialDay)
+      : 'none';
+    const durationSeconds = Math.floor(item.durationSeconds);
+    const id =
+      typeof item.id === 'string' && item.id.trim().length > 0
+        ? item.id.trim()
+        : `${item.completedAt}-${durationSeconds}-${mode}`;
+    if (seenIds.has(id)) continue;
+    seenIds.add(id);
+    cleaned.push({
+      id,
+      completedAt: item.completedAt,
+      durationSeconds,
+      mode,
+      season,
+      specialDay,
+    });
+  }
+
+  if (cleaned.length === 0) return undefined;
+  cleaned.sort((a, b) => Date.parse(b.completedAt) - Date.parse(a.completedAt));
+  return { entries: cleaned.slice(0, MAX_AMIDAH_TIMER_ENTRIES) };
+}
+
+function mergeAmidahTimerStats(
+  a?: AmidahTimerStats,
+  b?: AmidahTimerStats,
+): AmidahTimerStats | undefined {
+  const sa = sanitizeAmidahTimerStats(a);
+  const sb = sanitizeAmidahTimerStats(b);
+  if (!sa && !sb) return undefined;
+  return sanitizeAmidahTimerStats({
+    entries: [...(sa?.entries ?? []), ...(sb?.entries ?? [])],
+  });
+}
+
 export function createBackupPayload(current: CurrentUserData): EasySiddurBackup {
   const hitbodedutStats = sanitizeHitbodedutStats(current.gameStats.hitbodedutStats);
+  const amidahTimerStats = sanitizeAmidahTimerStats(current.gameStats.amidahTimerStats);
   return {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
@@ -342,6 +416,7 @@ export function createBackupPayload(current: CurrentUserData): EasySiddurBackup 
         ),
         studiedStations: normalizeStudiedStations(current.gameStats.studiedStations),
         ...(hitbodedutStats ? { hitbodedutStats } : {}),
+        ...(amidahTimerStats ? { amidahTimerStats } : {}),
       },
     },
   };
@@ -448,6 +523,7 @@ export function parseBackupJson(rawText: string): ParseBackupResult {
   let studyDays: string[] = [];
   let studiedStations: string[] = [];
   let hitbodedutStats: HitbodedutStats | undefined;
+  let amidahTimerStats: AmidahTimerStats | undefined;
   if (hasGameStats) {
     if (!isPlainObject(container.gameStats) || !Array.isArray(container.gameStats.studyDays)) {
       return { ok: false, error: 'Backup gameStats.studyDays section is invalid.' };
@@ -457,6 +533,7 @@ export function parseBackupJson(rawText: string): ParseBackupResult {
     );
     studiedStations = normalizeStudiedStations(container.gameStats.studiedStations);
     hitbodedutStats = sanitizeHitbodedutStats(container.gameStats.hitbodedutStats);
+    amidahTimerStats = sanitizeAmidahTimerStats(container.gameStats.amidahTimerStats);
   }
 
   const normalizedProgress = hasFlashcardProgress
@@ -479,6 +556,7 @@ export function parseBackupJson(rawText: string): ParseBackupResult {
         studyDays,
         studiedStations,
         ...(hitbodedutStats ? { hitbodedutStats } : {}),
+        ...(amidahTimerStats ? { amidahTimerStats } : {}),
       },
       hasGameStats,
       cardCount: cardValues.length,
@@ -658,6 +736,8 @@ export function applyBackupImport(
   if (mode === 'replace') {
     const incomingHitbodedut = sanitizeHitbodedutStats(incoming.gameStats.hitbodedutStats);
     const currentHitbodedut = sanitizeHitbodedutStats(current.gameStats.hitbodedutStats);
+    const incomingAmidahTimer = sanitizeAmidahTimerStats(incoming.gameStats.amidahTimerStats);
+    const currentAmidahTimer = sanitizeAmidahTimerStats(current.gameStats.amidahTimerStats);
     return {
       settings:
         applySettings && incoming.hasSettings
@@ -671,11 +751,13 @@ export function applyBackupImport(
             studyDays: [...incoming.gameStats.studyDays],
             studiedStations: [...(incoming.gameStats.studiedStations ?? [])],
             ...(incomingHitbodedut ? { hitbodedutStats: incomingHitbodedut } : {}),
+            ...(incomingAmidahTimer ? { amidahTimerStats: incomingAmidahTimer } : {}),
           }
         : {
             studyDays: [...current.gameStats.studyDays],
             studiedStations: [...(current.gameStats.studiedStations ?? [])],
             ...(currentHitbodedut ? { hitbodedutStats: currentHitbodedut } : {}),
+            ...(currentAmidahTimer ? { amidahTimerStats: currentAmidahTimer } : {}),
           },
     };
   }
@@ -700,6 +782,10 @@ export function applyBackupImport(
     current.gameStats.hitbodedutStats,
     incoming.gameStats.hitbodedutStats,
   );
+  const mergedAmidahTimer = mergeAmidahTimerStats(
+    current.gameStats.amidahTimerStats,
+    incoming.gameStats.amidahTimerStats,
+  );
 
   return {
     settings:
@@ -711,6 +797,7 @@ export function applyBackupImport(
       studyDays: mergedStudyDays,
       studiedStations: mergedStudiedStations,
       ...(mergedHitbodedut ? { hitbodedutStats: mergedHitbodedut } : {}),
+      ...(mergedAmidahTimer ? { amidahTimerStats: mergedAmidahTimer } : {}),
     },
   };
 }

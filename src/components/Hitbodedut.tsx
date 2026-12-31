@@ -386,6 +386,14 @@ export default function Hitbodedut({ stats, onRecordTime, onResetStats }: Hitbod
             <div className="flex flex-wrap items-center justify-start sm:justify-end gap-1.5 sm:gap-2">
               <button
                 type="button"
+                onClick={() => setStatsModalOpen(true)}
+                className="px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all border bg-[#1A1D33]/90 text-[#E5C158] border-[#D4AF37]/45 hover:bg-[#232744]"
+              >
+                Stats{totalTrackedSeconds > 0 ? ` · ${formatDuration(totalTrackedSeconds)}` : ''}
+              </button>
+
+              <button
+                type="button"
                 aria-pressed={promptsOn}
                 onClick={() => setPromptsOn(!promptsOn)}
                 className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-all border ${
@@ -414,6 +422,141 @@ export default function Hitbodedut({ stats, onRecordTime, onResetStats }: Hitbod
         </div>
 
         <hr className="border-[#232742]/70 mb-5" />
+
+        {/* SECTION 1 (Top & Prominent): Meditative Quiet Timer */}
+        <div className="mb-6 rounded-2xl bg-[#111424]/80 backdrop-blur-md border border-[#D4AF37]/30 shadow-[0_0_40px_-16px_rgba(212,175,55,0.28)] p-5 sm:p-6 text-center">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#E5C158]">
+              Quiet Timer
+            </span>
+            <button
+              type="button"
+              onClick={() => setStatsModalOpen(true)}
+              className="text-[11px] text-[#D6D1E6] hover:text-[#E5C158] underline underline-offset-2 transition-colors"
+            >
+              View Day / Week Stats
+            </button>
+          </div>
+
+          {/* Larger Breathing Circle */}
+          <div className="my-5 flex justify-center">
+            <div
+              className={`w-44 h-44 rounded-full border-2 border-[#D4AF37]/50 bg-[#0A0C18]/85 shadow-[inset_0_0_28px_rgba(212,175,55,0.12)] flex flex-col items-center justify-center transition-all ${
+                isRunning && animationsOn ? 'animate-timer-breath' : ''
+              }`}
+            >
+              <div className="text-4xl font-light tracking-wider tabular-nums text-[#FAF6EE]">
+                {formatTime(secondsLeft)}
+              </div>
+              <div className="text-[10px] uppercase tracking-[0.2em] text-[#E5C158]/80 mt-1.5">
+                {secondsLeft === 0 ? 'Complete' : isRunning ? 'Quiet Time' : 'Ready'}
+              </div>
+            </div>
+          </div>
+
+          {/* Time Presets */}
+          <div className="flex flex-wrap items-center justify-center gap-2 mb-4">
+            {PRESETS.map((preset) => (
+              <button
+                key={preset.label}
+                onClick={() => handleSelectTime(preset.seconds)}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-medium border transition-all ${
+                  selectedSeconds === preset.seconds
+                    ? 'bg-[#1F2440] text-[#E5C158] border-[#D4AF37]/55'
+                    : 'bg-transparent text-[#A5A0B8] border-[#2E324D] hover:text-[#FAF6EE]'
+                }`}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Controls */}
+          <div className="flex items-center justify-center gap-3 mb-5">
+            <button
+              onClick={() => {
+                unlockAudio();
+                if (isRunning) {
+                  flushPendingTime(false);
+                  setIsRunning(false);
+                } else {
+                  if (secondsLeft === 0) setSecondsLeft(selectedSeconds);
+                  setIsRunning(true);
+                }
+              }}
+              className="px-7 py-2.5 rounded-full bg-[#D4AF37] text-[#070912] text-xs font-bold tracking-wide hover:bg-[#E5C158] transition-colors shadow-md"
+            >
+              {isRunning ? 'Pause' : secondsLeft === 0 ? 'Restart' : 'Begin'}
+            </button>
+            <button
+              onClick={() => {
+                flushPendingTime(false);
+                setIsRunning(false);
+                setSecondsLeft(selectedSeconds);
+              }}
+              className="px-4 py-2.5 rounded-full border border-[#2E324D] text-xs text-[#A5A0B8] hover:text-[#FAF6EE] transition-colors"
+            >
+              Reset
+            </button>
+          </div>
+
+          {/* Compact stats strip + 7-day dots (tap to open full stats modal) */}
+          <button
+            type="button"
+            onClick={() => setStatsModalOpen(true)}
+            className="w-full rounded-xl bg-[#171B30]/75 border border-[#2C3152]/80 hover:border-[#D4AF37]/40 p-3 transition-colors text-left"
+          >
+            <div className="grid grid-cols-4 gap-2 text-center">
+              <div>
+                <div className="text-[10px] uppercase tracking-wider text-[#8B86A0]">Today</div>
+                <div className="text-xs font-semibold tabular-nums text-[#FAF6EE] mt-0.5">
+                  {formatDuration(todaySeconds)}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase tracking-wider text-[#8B86A0]">Week</div>
+                <div className="text-xs font-semibold tabular-nums text-[#FAF6EE] mt-0.5">
+                  {formatDuration(thisWeekSeconds)}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase tracking-wider text-[#8B86A0]">Total</div>
+                <div className="text-xs font-semibold tabular-nums text-[#E5C158] mt-0.5">
+                  {formatDuration(totalTrackedSeconds)}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase tracking-wider text-[#8B86A0]">Sessions</div>
+                <div className="text-xs font-semibold tabular-nums text-[#FAF6EE] mt-0.5">
+                  {completedSessions}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-3 pt-2.5 border-t border-[#2C3152]/60 flex items-center justify-center gap-2">
+              {dayRows.slice(0, 7).reverse().map((row) => (
+                <div
+                  key={row.key}
+                  className="flex flex-col items-center gap-1"
+                  title={`${row.label}: ${row.seconds > 0 ? formatDuration(row.seconds) : '0m'}`}
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full transition-colors ${
+                      row.seconds > 0
+                        ? 'bg-[#E5C158] shadow-[0_0_8px_rgba(229,193,88,0.55)]'
+                        : 'bg-[#2C3152]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span className="text-[9px] text-[#8B86A0]">
+                    {row.label === 'Today' ? 'Now' : row.label.slice(0, 1)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </button>
+        </div>
+
 {/* INTRO: Rebbe Nachman Quote */}
 <div className="mb-6 rounded-2xl bg-[#111424]/70 backdrop-blur-md border border-[#D4AF37]/15 p-5 text-center">
   <blockquote className="text-sm sm:text-base text-[#FAF6EE] italic leading-relaxed max-w-lg mx-auto">
@@ -423,7 +566,7 @@ export default function Hitbodedut({ stats, onRecordTime, onResetStats }: Hitbod
     — Rebbe Nachman of Breslov (Likutey Moharan II:25)
   </div>
 </div>
-        {/* SECTION 1: Before You Begin */}
+        {/* SECTION 2: Before You Begin */}
         <div className="mb-6 rounded-2xl bg-[#111424]/70 backdrop-blur-md border border-[#D4AF37]/15 p-4 sm:p-5">
           <div className="flex items-center justify-between mb-3.5">
             <span className="text-[11px] font-semibold uppercase tracking-[0.15em] text-[#E5C158]">
@@ -485,89 +628,50 @@ export default function Hitbodedut({ stats, onRecordTime, onResetStats }: Hitbod
 
           <div className="text-xs text-[#D6D1E6] bg-[#191D34]/80 rounded-lg px-3.5 py-2.5 border-l-2 border-[#E5C158] leading-relaxed">
             <span className="font-semibold text-[#E5C158]">Amidah Tip: </span>
-            You can also pause for a brief personal prayer in your own words during <span className="italic">Shema Koleinu</span> in the Amidah. See the bottom of this page.
+            You can also pause for a brief personal prayer in your own words during <span className="italic">Shema Koleinu</span> in the Amidah. See below.
           </div>
         </div>
 
-        {/* SECTION 2: Meditative Quiet Timer */}
-        <div className="mb-6 rounded-2xl bg-[#111424]/70 backdrop-blur-md border border-[#D4AF37]/15 p-5 text-center">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.15em] text-[#E5C158]">
-              Quiet Timer
-            </span>
-            <button
-              type="button"
-              onClick={() => setStatsModalOpen(true)}
-              className="text-[11px] text-[#A5A0B8] hover:text-[#E5C158] underline underline-offset-2 transition-colors"
-            >
-              Stats{totalTrackedSeconds > 0 ? ` · ${formatDuration(totalTrackedSeconds)}` : ''}
-            </button>
-          </div>
+        {/* SECTION 3: Doing This Inside the Amidah (Shema Koleinu) */}
+<div className="mb-6 rounded-2xl bg-[#111424]/70 backdrop-blur-md border border-[#D4AF37]/15 p-4 sm:p-5">
+  <div className="flex items-center justify-between mb-3">
+    <span className="text-[11px] font-semibold uppercase tracking-[0.15em] text-[#E5C158]">
+      Inside the Amidah (Shema Koleinu)
+    </span>
+    <span className="text-sm font-serif text-[#D6D1E6]" dir="rtl">
+      שְׁמַע קוֹלֵנוּ
+    </span>
+  </div>
 
-          {/* Breathing Circle */}
-          <div className="my-5 flex justify-center">
-            <div
-              className={`w-36 h-36 rounded-full border border-[#D4AF37]/40 bg-[#0A0C18]/80 flex flex-col items-center justify-center transition-all ${
-                isRunning && animationsOn ? 'animate-timer-breath' : ''
-              }`}
-            >
-              <div className="text-3xl font-light tracking-wider text-[#FAF6EE]">
-                {formatTime(secondsLeft)}
-              </div>
-              <div className="text-[10px] uppercase tracking-[0.18em] text-[#A5A0B8] mt-1">
-                {secondsLeft === 0 ? 'Complete' : isRunning ? 'Quiet Time' : 'Ready'}
-              </div>
-            </div>
-          </div>
+  <p className="text-xs text-[#B8B3CC] mb-3.5 leading-relaxed">
+    You don’t have to wait for a separate time. <span className="text-[#FAF6EE] font-medium">Shema Koleinu</span> (the 16th blessing of the weekday Amidah) is the built-in place where <span className="italic">halacha</span> invites you to pray in your own words:
+  </p>
 
-          {/* Time Presets */}
-          <div className="flex flex-wrap items-center justify-center gap-2 mb-4">
-            {PRESETS.map((preset) => (
-              <button
-                key={preset.label}
-                onClick={() => handleSelectTime(preset.seconds)}
-                className={`px-3 py-1 rounded-full text-xs font-medium border transition-all ${
-                  selectedSeconds === preset.seconds
-                    ? 'bg-[#1F2440] text-[#E5C158] border-[#D4AF37]/50'
-                    : 'bg-transparent text-[#8B86A0] border-[#2E324D] hover:text-[#FAF6EE]'
-                }`}
-              >
-                {preset.label}
-              </button>
-            ))}
-          </div>
+  <div className="space-y-2.5">
+    <div className="bg-[#171B30]/75 rounded-xl p-3 border border-[#2C3152]/70">
+      <div className="text-xs font-semibold text-[#FAF6EE]">1. When to Pause</div>
+      <p className="text-xs text-[#B8B3CC] mt-0.5 leading-relaxed">
+        Recite <span className="italic">Shema Koleinu</span> normally until right before <span className="text-[#E5C158]">“Ki Ata Shomea Tefilat Kol Peh”</span> (or right before the closing <span className="text-[#E5C158]">“Baruch Ata…”</span>).
+      </p>
+    </div>
 
-          {/* Controls */}
-          <div className="flex items-center justify-center gap-3">
-            <button
-              onClick={() => {
-                unlockAudio();
-                if (isRunning) {
-                  flushPendingTime(false);
-                  setIsRunning(false);
-                } else {
-                  if (secondsLeft === 0) setSecondsLeft(selectedSeconds);
-                  setIsRunning(true);
-                }
-              }}
-              className="px-5 py-2 rounded-full bg-[#D4AF37] text-[#070912] text-xs font-semibold hover:bg-[#E5C158] transition-colors"
-            >
-              {isRunning ? 'Pause' : secondsLeft === 0 ? 'Restart' : 'Begin'}
-            </button>
-            <button
-              onClick={() => {
-                flushPendingTime(false);
-                setIsRunning(false);
-                setSecondsLeft(selectedSeconds);
-              }}
-              className="px-4 py-2 rounded-full border border-[#2E324D] text-xs text-[#A5A0B8] hover:text-[#FAF6EE] transition-colors"
-            >
-              Reset
-            </button>
-          </div>
-        </div>
+    <div className="bg-[#171B30]/75 rounded-xl p-3 border border-[#2C3152]/70">
+      <div className="text-xs font-semibold text-[#FAF6EE]">2. How to Do It</div>
+      <p className="text-xs text-[#B8B3CC] mt-0.5 leading-relaxed">
+        Pause and quietly add 1–2 honest sentences in your own language—whether for health, guidance, strength, or gratitude.
+      </p>
+    </div>
 
-        {/* SECTION 3: Beginner Conversation Starters */}
+    <div className="bg-[#171B30]/75 rounded-xl p-3 border border-[#2C3152]/70">
+      <div className="text-xs font-semibold text-[#FAF6EE]">3. How to Flow Naturally</div>
+      <p className="text-xs text-[#B8B3CC] mt-0.5 leading-relaxed">
+        Keep it simple and unforced. When you’re done, smoothly continue into <span className="italic">“Ki Ata Shomea…”</span> and finish the blessing. (If praying with a <span className="italic">minyan</span>, keep it brief so you stay with the congregation.)
+      </p>
+    </div>
+  </div>
+</div>
+
+        {/* SECTION 4: Beginner Conversation Starters */}
         {promptsOn && (
           <div className="mb-6 rounded-2xl bg-[#111424]/70 backdrop-blur-md border border-[#D4AF37]/15 p-4 sm:p-5">
             <div className="mb-3">
@@ -610,45 +714,6 @@ export default function Hitbodedut({ stats, onRecordTime, onResetStats }: Hitbod
             </div>
           </div>
         )}
-
-        {/* SECTION 4: Doing This Inside the Amidah (Shema Koleinu) */}
-<div className="mb-6 rounded-2xl bg-[#111424]/70 backdrop-blur-md border border-[#D4AF37]/15 p-4 sm:p-5">
-  <div className="flex items-center justify-between mb-3">
-    <span className="text-[11px] font-semibold uppercase tracking-[0.15em] text-[#E5C158]">
-      Inside the Amidah (Shema Koleinu)
-    </span>
-    <span className="text-sm font-serif text-[#D6D1E6]" dir="rtl">
-      שְׁמַע קוֹלֵנוּ
-    </span>
-  </div>
-
-  <p className="text-xs text-[#B8B3CC] mb-3.5 leading-relaxed">
-    You don’t have to wait for a separate time. <span className="text-[#FAF6EE] font-medium">Shema Koleinu</span> (the 16th blessing of the weekday Amidah) is the built-in place where <span className="italic">halacha</span> invites you to pray in your own words:
-  </p>
-
-  <div className="space-y-2.5">
-    <div className="bg-[#171B30]/75 rounded-xl p-3 border border-[#2C3152]/70">
-      <div className="text-xs font-semibold text-[#FAF6EE]">1. When to Pause</div>
-      <p className="text-xs text-[#B8B3CC] mt-0.5 leading-relaxed">
-        Recite <span className="italic">Shema Koleinu</span> normally until right before <span className="text-[#E5C158]">“Ki Ata Shomea Tefilat Kol Peh”</span> (or right before the closing <span className="text-[#E5C158]">“Baruch Ata…”</span>).
-      </p>
-    </div>
-
-    <div className="bg-[#171B30]/75 rounded-xl p-3 border border-[#2C3152]/70">
-      <div className="text-xs font-semibold text-[#FAF6EE]">2. How to Do It</div>
-      <p className="text-xs text-[#B8B3CC] mt-0.5 leading-relaxed">
-        Pause and quietly add 1–2 honest sentences in your own language—whether for health, guidance, strength, or gratitude.
-      </p>
-    </div>
-
-    <div className="bg-[#171B30]/75 rounded-xl p-3 border border-[#2C3152]/70">
-      <div className="text-xs font-semibold text-[#FAF6EE]">3. How to Flow Naturally</div>
-      <p className="text-xs text-[#B8B3CC] mt-0.5 leading-relaxed">
-        Keep it simple and unforced. When you’re done, smoothly continue into <span className="italic">“Ki Ata Shomea…”</span> and finish the blessing. (If praying with a <span className="italic">minyan</span>, keep it brief so you stay with the congregation.)
-      </p>
-    </div>
-  </div>
-</div>
 
       </div>
 
