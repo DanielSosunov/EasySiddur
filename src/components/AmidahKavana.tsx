@@ -1,8 +1,9 @@
-import { BookOpen, ExternalLink, X } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { BookOpen, ChevronLeft, ChevronRight, ExternalLink, LayoutGrid, SlidersHorizontal, X } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AMIDAH_ACT_META,
+  AMIDAH_SECTION_KAVANA,
   AMIDAH_SOURCE_MODALS,
   type AmidahActId,
   type AmidahBaruchCue,
@@ -12,6 +13,7 @@ import {
   type AmidahSourceModalEntry,
 } from '../data/amidahKavana';
 import type {
+  PrayerSection,
   PrayerSegment,
   SeasonOption,
   SegmentCondition,
@@ -20,6 +22,7 @@ import type {
 } from '../types/prayer';
 import { isConditionActive } from '../utils/conditions';
 import { formatHebrew } from '../utils/hebrew';
+import { AmidahAnimatedEmblem } from './AmidahAnimations';
 
 function SmoothCollapse({
   open,
@@ -65,10 +68,10 @@ export function AmidahMotifIcon({
     case 'opening':
       return (
         <svg {...props}>
-          <path d="M5 17c1.5-2 3.5-3 7-3s5.5 1 7 3" />
-          <circle cx="9" cy="8.5" r="1.5" />
-          <circle cx="15" cy="8.5" r="1.5" />
-          <path d="M12 4v2.5" />
+          <path d="M5 6h14" />
+          <path d="M9.5 11.5 12 9l2.5 2.5" />
+          <path d="M9.5 15.5 12 13l2.5 2.5" />
+          <path d="M9.5 19.5 12 17l2.5 2.5" />
         </svg>
       );
     case 'avot':
@@ -899,9 +902,6 @@ export function AmidahSourceModal({
                     <span>{item.label}</span>
                     <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
                   </a>
-                  <span className="inline-block rounded-full bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 px-1.5 py-0.5 text-[10px] font-semibold">
-                    {item.license}
-                  </span>
                   {item.aiTranslated && (
                     <span className="inline-block rounded-full bg-amber-500/15 text-amber-900 dark:text-amber-300 px-1.5 py-0.5 text-[10px] font-semibold">
                       AI-translated from Hebrew PD
@@ -938,9 +938,6 @@ export function AmidahSourceModal({
                       <span>{link.label}</span>
                       <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
                     </a>
-                    <span className="inline-block rounded-full bg-amber-500/15 text-amber-900 dark:text-amber-300 px-1.5 py-0.5 text-[9px] font-semibold">
-                      Hebrew · {link.license}
-                    </span>
                   </div>
                   <p className="text-ink-500 dark:text-white/55">{link.note}</p>
                 </li>
@@ -951,5 +948,504 @@ export function AmidahSourceModal({
       </div>
     </div>,
     document.body,
+  );
+}
+
+/**
+ * Whisper-quiet single-line cue used in Focus Mode (no bordered card boxes):
+ * - Single-line bow timing cue on the 4 bowing points (+ OC 5:1 link once on avot-1)
+ * - 1-line Seder HaYom closing cue with a subtle left brass rule
+ */
+export function AmidahFocusCueLine({
+  cue,
+  showNikud,
+  hebrewFontClass,
+  onOpenNameSource,
+  onOpenBowSource,
+  onOpenSource,
+}: {
+  cue: AmidahBaruchCue;
+  showNikud: boolean;
+  hebrewFontClass: string;
+  onOpenNameSource: () => void;
+  onOpenBowSource: () => void;
+  onOpenSource: (key: AmidahSourceKey) => void;
+}) {
+  const he = (s: string) => formatHebrew(s, showNikud);
+
+  return (
+    <div className="no-print py-1 space-y-1.5">
+      {cue.bow && (
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-l-2 border-brass-500/65 pl-2.5 text-[11px] sm:text-xs text-ink-900 dark:text-[#F1ECE2]">
+          <p className="leading-snug">
+            <span className="font-semibold text-brass-600 dark:text-[#E2B869]">
+              {cue.bowLabel ?? 'Bow'}:
+            </span>{' '}
+            {cue.kind === 'baruch-atah' ? (
+              <>
+                bow on{' '}
+                <span className={`hebrew-text ${hebrewFontClass} font-semibold`} lang="he">
+                  {he('בָּרוּךְ')}
+                </span>
+                {' · stay on '}
+                <span className={`hebrew-text ${hebrewFontClass} font-semibold`} lang="he">
+                  {he('אַתָּה')}
+                </span>
+                {' · rise on '}
+                <span className={`hebrew-text ${hebrewFontClass} font-semibold`} lang="he">
+                  {he('ה׳')}
+                </span>
+              </>
+            ) : (
+              <>
+                bow on{' '}
+                <span className={`hebrew-text ${hebrewFontClass} font-semibold`} lang="he">
+                  {he('מוֹדִים')}
+                </span>
+                {' (no Baruch) · stay on '}
+                <span className={`hebrew-text ${hebrewFontClass} font-semibold`} lang="he">
+                  {he('שֶׁאַתָּה הוּא')}
+                </span>
+                {' · rise on '}
+                <span className={`hebrew-text ${hebrewFontClass} font-semibold`} lang="he">
+                  {he('ה׳')}
+                </span>
+              </>
+            )}
+          </p>
+          <div className="flex items-center gap-2.5 shrink-0 text-[10px]">
+            {cue.showNameAnchor && (
+              <button
+                type="button"
+                onClick={onOpenNameSource}
+                className="text-brass-600 dark:text-[#E2B869] underline decoration-brass-500/40 underline-offset-2 hover:opacity-80"
+              >
+                OC 5:1
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onOpenBowSource}
+              className="text-brass-600 dark:text-[#E2B869] underline decoration-brass-500/40 underline-offset-2 hover:opacity-80"
+            >
+              OC 113
+            </button>
+          </div>
+        </div>
+      )}
+
+      {cue.sederHaYomCue && cue.sederHaYomSourceKey && (
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-l-2 border-brass-500/35 pl-2.5 text-[11px] sm:text-xs text-ink-700 dark:text-white/70 italic">
+          <p className="min-w-0 flex-1 leading-snug">{cue.sederHaYomCue}</p>
+          <button
+            type="button"
+            onClick={() => onOpenSource(cue.sederHaYomSourceKey!)}
+            className="shrink-0 not-italic text-[10px] text-brass-600 dark:text-[#E2B869] underline decoration-brass-500/40 underline-offset-2 hover:opacity-80"
+          >
+            {cue.sederHaYomRefLabel ?? 'Seder HaYom'}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Quiet, unboxed posture steps used inside Focus Mode for Opening and Closing */
+function AmidahFocusPostureSteps({
+  kind,
+  isAseretYemei,
+  onOpenSource,
+}: {
+  kind: 'opening' | 'closing';
+  isAseretYemei: boolean;
+  onOpenSource: () => void;
+}) {
+  const isOpen = kind === 'opening';
+  const steps = isOpen
+    ? [
+        '3 small steps back (if space allows — Kaf HaChayim 95:7).',
+        '3 small steps forward into God’s presence (OC 95:1).',
+        'Feet together side by side, right hand over left over your heart (OC 95:1–3).',
+        'Eyes softly downward, heart upward, whisper calmly (OC 95:2, 101:2).',
+      ]
+    : [
+        'Bow forward once (OC 123:1).',
+        'Take 3 small steps back, left foot first, toe beside heel (OC 123:3–4).',
+        'Still bowed: turn left (“Oseh Shalom”), right (“Hu Ya’aseh”), then center (OC 123:1).',
+        'In a minyan, wait until Kedusha or leader starts aloud before returning (OC 123:2).',
+      ];
+
+  return (
+    <div className="no-print space-y-2 pb-4 border-b border-parchment-200/70 dark:border-white/10">
+      <ol className="space-y-1.5 text-xs text-ink-700 dark:text-white/75 leading-snug">
+        {steps.map((text, idx) => (
+          <li key={idx} className="flex items-start gap-2.5">
+            <span className="mt-0.5 text-[10px] font-bold text-brass-600 dark:text-[#E2B869] tabular-nums shrink-0">
+              {idx + 1}.
+            </span>
+            <span>{text}</span>
+          </li>
+        ))}
+      </ol>
+      {!isOpen && isAseretYemei && (
+        <p className="border-l-2 border-brass-500/50 pl-2.5 text-[11px] text-brass-600 dark:text-[#E5C17B]">
+          Ten Days of Repentance: Say “Oseh HaShalom” (“the peace”).
+        </p>
+      )}
+      <button
+        type="button"
+        onClick={onOpenSource}
+        className="text-[10px] text-brass-600 dark:text-[#E2B869] underline decoration-brass-500/40 underline-offset-2 hover:opacity-80"
+      >
+        {isOpen ? 'Sources (OC 95 · 101:2 · Kaf HaChayim · Ben Ish Hai)' : 'Sources (OC 123:1–4 · MT 5:11)'}
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Serene, uncluttered single-blessing Focus Mode:
+ * - Lives directly on the parchment canvas (no nested card shells)
+ * - Bespoke non-figurative animated brass SVGs for the first 3 blessings (Avot, Gevurot, Kedushat HaShem)
+ * - Instant scroll reset to top + soft crossfade on Next/Prev so gaze stays calmly anchored
+ * - Minimal sticky bottom pill (`‹ Prev · 1 / 21 · Next ›`) always within thumb reach
+ */
+export function AmidahFocusView({
+  sections,
+  activeIndex,
+  onChangeIndex,
+  season,
+  specialDay,
+  hebrewFontClass,
+  showNikud,
+  isControlsDisabled,
+  seasonBarOpen,
+  seasonLabel,
+  onToggleSeasonBar,
+  onOpenSource,
+  renderSegmentBlock,
+}: {
+  sections: PrayerSection[];
+  activeIndex: number;
+  onChangeIndex: (index: number) => void;
+  season: SeasonOption;
+  specialDay: SpecialDay;
+  hebrewFontClass: string;
+  showNikud: boolean;
+  isControlsDisabled: boolean;
+  seasonBarOpen: boolean;
+  seasonLabel: string;
+  onToggleSeasonBar: () => void;
+  onOpenSource: (key: AmidahSourceKey) => void;
+  renderSegmentBlock: (segment: PrayerSegment) => ReactNode;
+}) {
+  const [browseOpen, setBrowseOpen] = useState(false);
+  const [motionOn, setMotionOn] = useState(true);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const stripActiveRef = useRef<HTMLButtonElement | null>(null);
+
+  const total = sections.length;
+  const safeIndex = Math.max(0, Math.min(activeIndex, total - 1));
+  const section = sections[safeIndex];
+  const kavana = section ? AMIDAH_SECTION_KAVANA[section.id] : undefined;
+
+  const goTo = (next: number) => {
+    const clamped = Math.max(0, Math.min(next, total - 1));
+    if (clamped === safeIndex) return;
+    onChangeIndex(clamped);
+    // Instant reset avoids dizzy smooth-scrolling; the fade-in keeps focus anchored calmly at the top
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  };
+
+  useEffect(() => {
+    if (browseOpen) {
+      stripActiveRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        inline: 'center',
+        block: 'nearest',
+      });
+    }
+  }, [browseOpen, safeIndex]);
+
+  useEffect(() => {
+    if (isControlsDisabled) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'ArrowRight' && safeIndex < total - 1) {
+        e.preventDefault();
+        goTo(safeIndex + 1);
+      } else if (e.key === 'ArrowLeft' && safeIndex > 0) {
+        e.preventDefault();
+        goTo(safeIndex - 1);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
+  if (!section || !kavana) return null;
+
+  const visibleSegments = section.segments.filter((segment) =>
+    isConditionActive(segment.when, season, specialDay),
+  );
+  const activeNotes = kavana.conditionalNotes
+    ? (Object.entries(kavana.conditionalNotes) as [SegmentCondition, string][]).filter(([cond]) =>
+        isConditionActive(cond, season, specialDay),
+      )
+    : [];
+
+  const blessingStartIdx = sections.findIndex((s) => s.id === 'avot');
+  const isOpening = section.id === 'amidah-opening';
+  const isClosing = section.id === 'amidah-closing';
+  const blessingNum =
+    !isOpening && !isClosing && blessingStartIdx >= 0 ? safeIndex - blessingStartIdx + 1 : null;
+  const totalBlessings = Math.max(
+    1,
+    sections.filter((s) => s.id !== 'amidah-opening' && s.id !== 'amidah-closing').length,
+  );
+  const progressPct = total > 1 ? ((safeIndex + 1) / total) * 100 : 100;
+
+  const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
+    const t = e.touches[0];
+    if (!t) return;
+    touchStartRef.current = { x: t.clientX, y: t.clientY };
+  };
+
+  const handleTouchEnd = (e: TouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    const t = e.changedTouches[0];
+    if (!start || !t) return;
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.7) {
+      if (dx < 0 && safeIndex < total - 1) goTo(safeIndex + 1);
+      if (dx > 0 && safeIndex > 0) goTo(safeIndex - 1);
+    }
+  };
+
+  return (
+    <div className="no-print mx-auto max-w-2xl pb-6 space-y-5">
+      {/* Ultra-slim top row */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2 text-[11px] text-ink-500 dark:text-white/55">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="font-semibold uppercase tracking-[0.12em] text-brass-600 dark:text-[#E2B869] truncate">
+              {kavana.actLabel}
+            </span>
+            {!isOpening && !isClosing && blessingNum && (
+              <span className="shrink-0 tabular-nums">
+                · {blessingNum}/{totalBlessings}
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              aria-pressed={motionOn}
+              onClick={() => setMotionOn((v) => !v)}
+              className={`py-1.5 px-1.5 touch-manipulation hover:text-brass-600 dark:hover:text-[#E2B869] transition-colors ${
+                motionOn ? 'text-brass-600 dark:text-[#E2B869]' : ''
+              }`}
+            >
+              Motion: {motionOn ? 'On' : 'Off'}
+            </button>
+
+            <button
+              type="button"
+              onClick={onToggleSeasonBar}
+              aria-expanded={seasonBarOpen}
+              className={`inline-flex items-center gap-1 py-1.5 px-1.5 touch-manipulation hover:text-brass-600 dark:hover:text-[#E2B869] transition-colors ${
+                seasonBarOpen ? 'text-brass-600 dark:text-[#E2B869] font-semibold' : ''
+              }`}
+            >
+              <SlidersHorizontal className="h-3 w-3 shrink-0" />
+              <span className="max-w-[7rem] truncate">{seasonLabel}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setBrowseOpen((v) => !v)}
+              aria-expanded={browseOpen}
+              className={`inline-flex items-center gap-1 py-1.5 px-1.5 touch-manipulation hover:text-brass-600 dark:hover:text-[#E2B869] transition-colors ${
+                browseOpen ? 'text-brass-600 dark:text-[#E2B869] font-semibold' : ''
+              }`}
+            >
+              <LayoutGrid className="h-3 w-3 shrink-0" />
+              <span>All {total}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="h-px w-full bg-parchment-200 dark:bg-white/10 overflow-hidden">
+          <div
+            className="h-full bg-brass-500 transition-[width] duration-300 ease-out"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+      </div>
+
+      {/* Collapsible compact jump strip */}
+      <SmoothCollapse open={browseOpen}>
+        <div
+          className="flex gap-2 overflow-x-auto pb-2 snap-x snap-mandatory"
+          role="listbox"
+          aria-label="Browse all Amidah cards"
+        >
+          {sections.map((sec, idx) => {
+            const secKavana = AMIDAH_SECTION_KAVANA[sec.id];
+            if (!secKavana) return null;
+            const isCurrent = idx === safeIndex;
+            return (
+              <button
+                key={sec.id}
+                ref={isCurrent ? stripActiveRef : null}
+                type="button"
+                role="option"
+                aria-selected={isCurrent}
+                onClick={() => {
+                  goTo(idx);
+                  setBrowseOpen(false);
+                }}
+                className={`snap-center shrink-0 flex flex-col items-center gap-1 rounded-xl px-3 py-2 text-center transition-colors ${
+                  isCurrent
+                    ? 'bg-brass-500/15 text-ink-900 dark:text-[#F6F2EA] font-semibold'
+                    : 'text-ink-700 dark:text-white/65 hover:bg-parchment-100 dark:hover:bg-white/5'
+                }`}
+              >
+                <AmidahMotifIcon
+                  motif={secKavana.motif}
+                  className="h-4 w-4 text-brass-600 dark:text-[#E2B869]"
+                />
+                <span className="text-[10px] whitespace-nowrap">
+                  {sec.shortLabel ?? sec.titleEn}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </SmoothCollapse>
+
+      {/* Open, box-free focus stage (keyed to replay fade + SVG animation smoothly) */}
+      <article
+        key={section.id}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        aria-live="polite"
+        className="animate-amidah-focus-enter space-y-6 pt-2"
+      >
+        {/* Centered animated emblem + title + 1-line kavana */}
+        <header className="flex flex-col items-center text-center space-y-3 pb-5 border-b border-parchment-200/80 dark:border-white/10">
+          <AmidahAnimatedEmblem
+            sectionId={section.id}
+            season={season}
+            specialDay={specialDay}
+            motionOn={motionOn}
+          />
+
+          <div className="space-y-1">
+            <h2
+              className={`hebrew-text ${hebrewFontClass} text-2xl sm:text-3xl text-ink-900 dark:text-[#F6F2EA] leading-tight`}
+              lang="he"
+            >
+              {formatHebrew(section.titleHe, showNikud)}
+            </h2>
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-brass-600 dark:text-[#E2B869]">
+              {section.titleEn}
+            </p>
+          </div>
+
+          <p className="max-w-lg text-sm text-ink-700 dark:text-white/80 leading-relaxed">
+            {kavana.focusLine}{' '}
+            <button
+              type="button"
+              onClick={() => onOpenSource(kavana.sourceKey)}
+              className="text-[11px] font-medium text-brass-600 dark:text-[#E2B869] underline decoration-brass-500/40 underline-offset-2 hover:opacity-80 whitespace-nowrap"
+            >
+              Source
+            </button>
+          </p>
+
+          {activeNotes.map(([cond, note]) => (
+            <p
+              key={cond}
+              className="max-w-lg text-xs text-brass-600 dark:text-[#E5C17B] leading-snug"
+            >
+              {note}
+            </p>
+          ))}
+        </header>
+
+        {isOpening && (
+          <AmidahFocusPostureSteps
+            kind="opening"
+            isAseretYemei={false}
+            onOpenSource={() => onOpenSource('opening')}
+          />
+        )}
+
+        {/* Clean prayer text */}
+        <div className="space-y-5">
+          {visibleSegments.map((segment) => {
+            const isClosingStepsSegment =
+              segment.id === 'oseh-shalom-regular' || segment.id === 'oseh-shalom-aseret';
+            return (
+              <div key={segment.id} className="space-y-3">
+                {isClosingStepsSegment && (
+                  <AmidahFocusPostureSteps
+                    kind="closing"
+                    isAseretYemei={specialDay === 'aseret-yemei'}
+                    onOpenSource={() => onOpenSource('closingSteps')}
+                  />
+                )}
+                {segment.badge && (
+                  <div className="inline-flex items-center rounded-full bg-brass-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-brass-600 dark:text-[#E5C17B]">
+                    {segment.badge}
+                  </div>
+                )}
+                {renderSegmentBlock(segment)}
+              </div>
+            );
+          })}
+        </div>
+      </article>
+
+      {/* Generous, thumb-friendly sticky bottom bar so Next never takes aiming while praying */}
+      <div
+        className="sticky z-20 flex justify-center pt-5 pointer-events-none"
+        style={{ bottom: 'max(1rem, env(safe-area-inset-bottom))' }}
+      >
+        <div className="pointer-events-auto flex w-full max-w-md sm:max-w-lg items-center gap-2 rounded-full border border-parchment-200 dark:border-white/15 bg-parchment-50/95 dark:bg-[#1C1A17]/95 backdrop-blur-md p-1.5 shadow-lg">
+          <button
+            type="button"
+            onClick={() => goTo(safeIndex - 1)}
+            disabled={safeIndex === 0}
+            aria-label="Previous blessing"
+            className="inline-flex min-h-[48px] min-w-[5.25rem] items-center justify-center gap-1.5 rounded-full px-4 py-3 text-sm font-semibold text-ink-900 dark:text-[#F6F2EA] touch-manipulation hover:bg-parchment-200/65 dark:hover:bg-white/10 active:scale-[0.98] disabled:opacity-30 disabled:pointer-events-none transition-all"
+          >
+            <ChevronLeft className="h-5 w-5 shrink-0" />
+            <span>Prev</span>
+          </button>
+
+          <span className="px-1.5 text-xs font-medium text-ink-500 dark:text-white/55 tabular-nums shrink-0">
+            {safeIndex + 1} / {total}
+          </span>
+
+          <button
+            type="button"
+            onClick={() => goTo(safeIndex + 1)}
+            disabled={safeIndex === total - 1}
+            aria-label="Next blessing"
+            className="flex-1 inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-full bg-brass-500/20 dark:bg-brass-500/25 px-6 py-3 text-sm font-semibold text-ink-900 dark:text-[#F6F2EA] touch-manipulation hover:bg-brass-500/30 active:scale-[0.98] disabled:opacity-30 disabled:pointer-events-none transition-all"
+          >
+            <span>{safeIndex < total - 1 ? 'Next' : 'Done'}</span>
+            <ChevronRight className="h-5 w-5 shrink-0" />
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }

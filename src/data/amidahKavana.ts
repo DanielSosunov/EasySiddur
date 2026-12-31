@@ -1,6 +1,8 @@
-import type { SegmentCondition } from '../types/prayer';
+import type { PrayerSourceEntry, SegmentCondition } from '../types/prayer';
 
 export type AmidahActId = 'praise' | 'requests' | 'thanks';
+
+export type AmidahReaderMode = 'read' | 'kavana' | 'focus';
 
 export type AmidahMotifId =
   | 'opening'
@@ -1091,6 +1093,69 @@ export interface AmidahActMeta {
   bannerSrc: string;
   bannerAlt: string;
 }
+
+export const AMIDAH_KAVANA_FOOTER_SOURCES: readonly PrayerSourceEntry[] = [
+  {
+    title: 'Sefaria — Shulchan Arukh, Orach Chayim (5:1, 95, 98:4, 101, 112–115, 117–119, 121, 123)',
+    url: 'https://www.sefaria.org/Shulchan_Arukh,_Orach_Chayim.5.1',
+    edition: 'Sefaria Community Translation',
+    license: 'CC0 1.0 Universal (Public Domain Dedication)',
+    licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/',
+    notes:
+      'Used for Divine Name kavana (OC 5:1, bracketed Name spellings normalized to ה׳ / Ado-NAI / E-lo-HIM), opening/closing posture, and blessing halakha.',
+  },
+  {
+    title: 'Sefaria — Ben Ish Hai, Halachot 1st Year, Mishpatim 1',
+    url: 'https://www.sefaria.org/Ben_Ish_Hai,_Halachot_1st_Year,_Mishpatim.1',
+    edition: 'Sefaria Community Translation',
+    license: 'CC0 1.0 Universal (Public Domain Dedication)',
+    licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/',
+  },
+  {
+    title: 'Sefaria — Talmud Bavli, Megillah 17b–18a',
+    url: 'https://www.sefaria.org/Megillah.17b',
+    edition: 'Daf Shevui',
+    license: 'CC0 1.0 Universal (Public Domain Dedication)',
+    licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/',
+  },
+  {
+    title: 'Sefaria — Talmud Bavli, Berakhot 17a & 34a',
+    url: 'https://www.sefaria.org/Berakhot.34a',
+    edition: 'trans. A. Cohen, 1921',
+    license: 'Public Domain',
+    licenseUrl: 'https://creativecommons.org/publicdomain/mark/1.0/',
+  },
+  {
+    title: 'Sefaria — Mishneh Torah, Prayer 5:10–11',
+    url: 'https://www.sefaria.org/Mishneh_Torah,_Prayer_and_the_Priestly_Blessing.5.10',
+    edition: 'trans. Moses Hyamson, 1937–1949',
+    license: 'Public Domain',
+    licenseUrl: 'https://creativecommons.org/publicdomain/mark/1.0/',
+  },
+  {
+    title: 'Sefaria — Seder HaYom, Kavanah of Amidah (Hebrew)',
+    url: 'https://www.sefaria.org/Seder_HaYom,_Kavanah_of_Amidah',
+    edition: 'Warsaw, 1876',
+    license: 'Public Domain',
+    licenseUrl: 'https://creativecommons.org/publicdomain/mark/1.0/',
+    notes: 'Hebrew excerpts shown verbatim; accompanying English translations are AI-translated from Hebrew PD.',
+  },
+  {
+    title: 'Sefaria — Kaf HaChayim on Orach Chayim (5, 95:6–7, 113 · Hebrew)',
+    url: 'https://www.sefaria.org/Kaf_HaChayim_on_Shulchan_Arukh,_Orach_Chayim.95.6',
+    edition: 'Jerusalem, 1910–1933',
+    license: 'Public Domain',
+    licenseUrl: 'https://creativecommons.org/publicdomain/mark/1.0/',
+    notes: 'Hebrew excerpts shown verbatim; accompanying English translations are AI-translated from Hebrew PD.',
+  },
+  {
+    title: 'Further Hebrew reading links: Sha’ar HaKavanot, Pri Etz Chaim & Abudarham',
+    url: 'https://www.sefaria.org/Shaar_HaKavanot,_Sermons_on_the_Standing_Prayer.1',
+    edition: 'Public Domain Hebrew editions on Sefaria (Abudarham, Lisbon 1489)',
+    license: 'Public Domain',
+    licenseUrl: 'https://creativecommons.org/publicdomain/mark/1.0/',
+  },
+];
 
 export const AMIDAH_ACT_META: Readonly<Record<AmidahActId, AmidahActMeta>> = {
   praise: {

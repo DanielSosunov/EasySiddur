@@ -2,8 +2,10 @@ import { Info, Network, Sparkles, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
   AMIDAH_BARUCH_CUES,
+  AMIDAH_KAVANA_FOOTER_SOURCES,
   AMIDAH_SECTION_KAVANA,
   type AmidahActId,
+  type AmidahReaderMode,
   type AmidahSourceKey,
 } from '../data/amidahKavana';
 import type { AshreiSourceKey } from '../data/ashreiVisualization';
@@ -11,13 +13,14 @@ import { getNusachMeta } from '../data/metadata';
 import type {
   HebrewFont,
   Prayer,
+  PrayerSegment,
   ReaderSettings,
   SeasonOption,
   SpecialDay,
   TextScale,
   WordToken,
 } from '../types/prayer';
-import { isConditionActive } from '../utils/conditions';
+import { isConditionActive, SPECIAL_DAY_OPTIONS } from '../utils/conditions';
 import { formatHebrew } from '../utils/hebrew';
 import {
   AleinuOneGraphic,
@@ -34,6 +37,8 @@ import {
   AmidahActsMiniMap,
   AmidahBaruchAtahRibbon,
   AmidahBlessingCard,
+  AmidahFocusCueLine,
+  AmidahFocusView,
   AmidahPostureBanner,
   AmidahSourceModal,
   splitSegmentBeforeBaruch,
@@ -67,6 +72,8 @@ interface PrayerReaderProps {
   onToggleAleinuKavana?: () => void;
   amidahKavana?: boolean;
   onToggleAmidahKavana?: () => void;
+  amidahMode?: AmidahReaderMode;
+  onChangeAmidahMode?: (mode: AmidahReaderMode) => void;
 }
 
 const FONT_CLASS: Record<HebrewFont, string> = {
@@ -136,6 +143,8 @@ export function PrayerReader({
   onToggleAleinuKavana,
   amidahKavana = false,
   onToggleAmidahKavana,
+  amidahMode,
+  onChangeAmidahMode,
 }: PrayerReaderProps) {
   const nusachMeta = getNusachMeta(prayer.nusach);
   const fontClass = FONT_CLASS[settings.hebrewFont];
@@ -153,10 +162,23 @@ export function PrayerReader({
   const [aleinuSourceModal, setAleinuSourceModal] = useState<AleinuSourceKey | null>(null);
   const [amidahBaruchCues, setAmidahBaruchCues] = useState(true);
   const [amidahSourceModal, setAmidahSourceModal] = useState<AmidahSourceKey | null>(null);
+  const [amidahFocusIndex, setAmidahFocusIndex] = useState(0);
+  const [amidahFocusOptionsOpen, setAmidahFocusOptionsOpen] = useState(false);
+
+  const effectiveAmidahMode: AmidahReaderMode =
+    amidahMode ?? (amidahKavana ? 'kavana' : 'read');
+  const setAmidahReaderMode = (next: AmidahReaderMode) => {
+    if (onChangeAmidahMode) {
+      onChangeAmidahMode(next);
+    } else if (onToggleAmidahKavana && (next === 'kavana') !== amidahKavana) {
+      onToggleAmidahKavana();
+    }
+  };
 
   const isAshreiVisual = prayer.id === 'ashrei' && ashreiVisualize;
   const isAleinuVisual = prayer.id === 'aleinu' && aleinuKavana;
-  const isAmidahKavana = prayer.id === 'amidah' && amidahKavana;
+  const isAmidahKavana = prayer.id === 'amidah' && effectiveAmidahMode === 'kavana';
+  const isAmidahFocus = prayer.id === 'amidah' && effectiveAmidahMode === 'focus';
   const jumpToElement = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
@@ -246,16 +268,230 @@ export function PrayerReader({
     isConditionActive(section.when, settings.season, settings.specialDay),
   );
 
+  useEffect(() => {
+    if (!isAmidahFocus || !scrollTargetSection) return;
+    const idx = visibleSections.findIndex((sec) => sec.id === scrollTargetSection);
+    if (idx >= 0) {
+      setAmidahFocusIndex(idx);
+      onClearScrollTarget?.();
+    }
+  }, [isAmidahFocus, scrollTargetSection, visibleSections, onClearScrollTarget]);
+
+  const activeSpecialDayLabel =
+    SPECIAL_DAY_OPTIONS.find((opt) => opt.id === settings.specialDay)?.label ??
+    'Regular Weekday';
+  const shortSpecialDay = activeSpecialDayLabel.replace(/\s*\(.*\)$/, '');
+  const amidahSeasonLabel = `${settings.season === 'winter' ? 'Winter' : 'Summer'}${
+    settings.specialDay === 'none' ? '' : ` · ${shortSpecialDay}`
+  }`;
+
+  const renderSegmentPart = (
+    segment: PrayerSegment,
+    partWords: WordToken[],
+    partTr: string,
+    partEn: string,
+    keySuffix: string,
+    showSourceRef: boolean,
+  ) =>
+    settings.displayMode === 'sentence' ? (
+      <div className="space-y-2.5">
+        {settings.showHebrew && (
+          <p
+            className={`hebrew-text ${fontClass} ${heSize} text-right text-ink-900 dark:text-[#F6F2EA]`}
+            lang="he"
+          >
+            {partWords.map((word, idx) => (
+              <span key={`${segment.id}-${keySuffix}-w-${idx}`}>
+                <button
+                  type="button"
+                  onClick={() => setSelectedWord(word)}
+                  className="inline cursor-pointer appearance-none bg-transparent p-0 m-0 border-0 font-inherit focus:outline-none text-inherit"
+                >
+                  {formatHebrew(word.he, settings.showNikud)}
+                </button>
+                {idx < partWords.length - 1 ? ' ' : ''}
+              </span>
+            ))}
+          </p>
+        )}
+
+        {settings.showTranslit && partTr && (
+          <p
+            className={`ltr-text font-translit ${trSize} font-normal tracking-[0.01em] text-brass-600 dark:text-[#E2B869]`}
+          >
+            {partTr}
+          </p>
+        )}
+
+        {settings.showEnglish && partEn && (
+          <p className={`ltr-text ${enSize} text-ink-700 dark:text-white/80`}>
+            {partEn}
+            {showSourceRef && segment.sourceRef && (
+              <span className="ml-2 text-xs whitespace-nowrap text-ink-500 dark:text-white/45">
+                ({segment.sourceRef})
+              </span>
+            )}
+          </p>
+        )}
+      </div>
+    ) : (
+      <div className="space-y-3">
+        <div className="flex flex-wrap gap-x-2.5 gap-y-3.5" dir="rtl">
+          {partWords.map((word, idx) => (
+            <button
+              type="button"
+              key={`${segment.id}-${keySuffix}-vw-${idx}`}
+              onClick={() => setSelectedWord(word)}
+              className="cursor-pointer flex flex-col items-center text-center rounded-xl border px-3 py-2 min-w-[4.25rem] shadow-[0_1px_2px_rgba(0,0,0,0.03)] border-parchment-200/90 dark:border-white/10 bg-white/80 dark:bg-white/[0.04]"
+            >
+              {settings.showHebrew && (
+                <span
+                  className={`hebrew-text ${fontClass} ${vocabHeSize} text-ink-900 dark:text-[#F6F2EA]`}
+                  lang="he"
+                >
+                  {formatHebrew(word.he, settings.showNikud)}
+                </span>
+              )}
+              {settings.showTranslit && (
+                <span
+                  className={`ltr-text font-translit ${vocabTrSize} font-normal tracking-[0.01em] mt-0.5 text-brass-600 dark:text-[#E2B869]`}
+                  dir="ltr"
+                >
+                  {word.tr}
+                </span>
+              )}
+              {settings.showEnglish && (
+                <span
+                  className={`ltr-text ${vocabEnSize} mt-0.5 max-w-[10rem] text-ink-500 dark:text-white/65`}
+                  dir="ltr"
+                >
+                  {word.en}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+
+        {settings.showEnglish && partEn && (
+          <p className={`ltr-text ${enSize} italic text-ink-700 dark:text-white/65`}>
+            {partEn}
+            {showSourceRef && segment.sourceRef ? ` (${segment.sourceRef})` : ''}
+          </p>
+        )}
+      </div>
+    );
+
+  const renderAmidahFocusSegment = (segment: PrayerSegment) => {
+    const cue = AMIDAH_BARUCH_CUES[segment.id];
+    const splitBaruch = cue?.kind === 'baruch-atah' ? splitSegmentBeforeBaruch(segment) : null;
+    const fullTr = segment.tr ?? segment.words.map((w) => w.tr).join(' ');
+
+    if (cue && splitBaruch) {
+      return (
+        <div className="space-y-3">
+          {renderSegmentPart(
+            segment,
+            splitBaruch.beforeWords,
+            splitBaruch.beforeTr,
+            splitBaruch.beforeEn,
+            'focus-pre',
+            false,
+          )}
+          <AmidahFocusCueLine
+            cue={cue}
+            showNikud={settings.showNikud}
+            hebrewFontClass={fontClass}
+            onOpenNameSource={() => setAmidahSourceModal('baruchAtah')}
+            onOpenBowSource={() => setAmidahSourceModal('bowing')}
+            onOpenSource={setAmidahSourceModal}
+          />
+          {renderSegmentPart(
+            segment,
+            splitBaruch.afterWords,
+            splitBaruch.afterTr,
+            splitBaruch.afterEn,
+            'focus-post',
+            true,
+          )}
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-3">
+        {cue && (
+          <AmidahFocusCueLine
+            cue={cue}
+            showNikud={settings.showNikud}
+            hebrewFontClass={fontClass}
+            onOpenNameSource={() => setAmidahSourceModal('baruchAtah')}
+            onOpenBowSource={() => setAmidahSourceModal('bowing')}
+            onOpenSource={setAmidahSourceModal}
+          />
+        )}
+        {renderSegmentPart(segment, segment.words, fullTr, segment.en, 'focus', true)}
+      </div>
+    );
+  };
+
   return (
-    <main className="print-container relative z-10 w-full min-w-0 mx-auto max-w-4xl px-4 py-8 sm:py-10 pb-28">
-      {/* Prayer Header */}
+    <main
+      className={`print-container relative z-10 w-full min-w-0 mx-auto max-w-4xl px-4 ${
+        isAmidahFocus ? 'py-5 sm:py-6 pb-6 sm:pb-8' : 'py-8 sm:py-10 pb-28'
+      }`}
+    >
+      {/* Prayer Header (slim single-row bar in Focus mode so emblem sits right at the top) */}
       <div
-        className={`mb-8 sm:mb-10 pb-6 border-b transition-colors duration-700 ease-in-out ${
+        className={`${isAmidahFocus ? 'mb-5 pb-4' : 'mb-8 sm:mb-10 pb-6'} border-b transition-colors duration-700 ease-in-out ${
           isCosmic
             ? 'border-[#232742]/80'
             : 'border-parchment-200 dark:border-white/10'
         }`}
       >
+        {isAmidahFocus ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h1 className="text-sm font-bold tracking-tight text-ink-900 dark:text-[#F6F2EA]">
+              {prayer.titleEn}
+            </h1>
+            <div
+              role="group"
+              aria-label="Amidah view mode"
+              className="no-print inline-flex items-center gap-1 rounded-xl border border-parchment-300 dark:border-white/15 bg-parchment-100/90 dark:bg-white/[0.06] p-1"
+            >
+              {(
+                [
+                  { id: 'read', label: 'Read' },
+                  { id: 'kavana', label: 'Kavana' },
+                  { id: 'focus', label: 'Focus' },
+                ] as const
+              ).map((opt) => {
+                const active = effectiveAmidahMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setAmidahReaderMode(opt.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-all duration-200 ${
+                      active
+                        ? 'bg-white dark:bg-[#2A2621] text-ink-900 dark:text-[#F6F2EA] shadow-sm ring-1 ring-brass-500/35'
+                        : 'text-ink-700 dark:text-white/65 hover:text-ink-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {opt.id !== 'read' && (
+                      <Sparkles
+                        className={`h-3 w-3 shrink-0 ${
+                          active ? 'text-brass-600 dark:text-[#E2B869]' : 'text-ink-500 dark:text-white/40'
+                        }`}
+                      />
+                    )}
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="ltr-text min-w-0">
             <div
@@ -291,6 +527,7 @@ export function PrayerReader({
             {formatHebrew(prayer.titleHe, settings.showNikud)}
           </div>
         </div>
+        )}
 
         {/* Shema Kabbalah Mode toggle */}
         {prayer.id === 'shema' && onToggleShemaKavana && (
@@ -371,45 +608,66 @@ export function PrayerReader({
           </div>
         )}
 
-        {/* Amidah Kavana Mode toggle (inside /pray/amidah) */}
-        {prayer.id === 'amidah' && onToggleAmidahKavana && (
+        {/* Amidah 3-way Read / Kavana / Focus mode switch (inside /pray/amidah) */}
+        {!isAmidahFocus && prayer.id === 'amidah' && (onChangeAmidahMode || onToggleAmidahKavana) && (
           <div className="no-print mt-4 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              aria-pressed={amidahKavana}
-              onClick={onToggleAmidahKavana}
-              className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold shadow-sm transition-all duration-300 ${
-                amidahKavana
-                  ? 'border-brass-500/60 bg-brass-500/15 text-ink-900 dark:text-[#F6F2EA] hover:bg-brass-500/20'
-                  : 'border-parchment-300 dark:border-white/15 bg-white dark:bg-[#1C1A17] text-ink-900 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
-              }`}
+            <div
+              role="group"
+              aria-label="Amidah view mode"
+              className="inline-flex items-center gap-1 rounded-xl border border-parchment-300 dark:border-white/15 bg-parchment-100/90 dark:bg-white/[0.06] p-1 shadow-sm"
             >
-              <Sparkles className="h-3.5 w-3.5 text-brass-600 dark:text-[#E2B869] shrink-0" />
-              <span>Kavana Mode: {amidahKavana ? 'On' : 'Off'}</span>
-            </button>
+              {(
+                [
+                  { id: 'read', label: 'Read' },
+                  { id: 'kavana', label: 'Kavana' },
+                  { id: 'focus', label: 'Focus' },
+                ] as const
+              ).map((opt) => {
+                const active = effectiveAmidahMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setAmidahReaderMode(opt.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-200 ${
+                      active
+                        ? 'bg-white dark:bg-[#2A2621] text-ink-900 dark:text-[#F6F2EA] shadow-sm ring-1 ring-brass-500/35'
+                        : 'text-ink-700 dark:text-white/65 hover:text-ink-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {opt.id !== 'read' && (
+                      <Sparkles
+                        className={`h-3 w-3 shrink-0 ${
+                          active ? 'text-brass-600 dark:text-[#E2B869]' : 'text-ink-500 dark:text-white/40'
+                        }`}
+                      />
+                    )}
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-            <button
-              type="button"
-              aria-pressed={amidahBaruchCues}
-              onClick={() => setAmidahBaruchCues((v) => !v)}
-              className={`rounded-xl border px-3 py-2 text-xs font-medium transition-all duration-300 ${
-                amidahKavana
-                  ? 'opacity-100 scale-100'
-                  : 'opacity-0 scale-95 pointer-events-none'
-              } ${
-                amidahBaruchCues
-                  ? 'border-brass-500/40 bg-brass-500/10 text-brass-600 dark:text-[#E2B869]'
-                  : 'border-parchment-300 dark:border-white/15 bg-white dark:bg-[#1C1A17] text-ink-500 dark:text-white/55'
-              }`}
-              tabIndex={amidahKavana ? 0 : -1}
-            >
-              Bow &amp; Closing Cues: {amidahBaruchCues ? 'On' : 'Off'}
-            </button>
+            {isAmidahKavana && (
+              <button
+                type="button"
+                aria-pressed={amidahBaruchCues}
+                onClick={() => setAmidahBaruchCues((v) => !v)}
+                className={`rounded-xl border px-3 py-2 text-xs font-medium transition-all duration-200 ${
+                  amidahBaruchCues
+                    ? 'border-brass-500/40 bg-brass-500/10 text-brass-600 dark:text-[#E2B869]'
+                    : 'border-parchment-300 dark:border-white/15 bg-white dark:bg-[#1C1A17] text-ink-500 dark:text-white/55'
+                }`}
+              >
+                Bow &amp; Closing Cues: {amidahBaruchCues ? 'On' : 'Off'}
+              </button>
+            )}
           </div>
         )}
 
         {/* Helpful tap-to-peek hint when user hides translit or English */}
-        {isPeekHelpful && settings.showHebrew && (
+        {!isAmidahFocus && isPeekHelpful && settings.showHebrew && (
           <div
             className={`no-print mt-4 inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg transition-colors duration-700 ease-in-out ${
               isCosmic
@@ -447,16 +705,36 @@ export function PrayerReader({
         />
       )}
 
-      {/* Seasonal / Holiday & Quick-Jump Bar */}
-      <AmidahOptionsBar
-        prayer={prayer}
-        season={settings.season}
-        specialDay={settings.specialDay}
-        onChangeSeason={onChangeSeason}
-        onChangeSpecialDay={onChangeSpecialDay}
-      />
+      {/* Seasonal / Holiday & Quick-Jump Bar (collapsed behind pill in Focus mode) */}
+      {(!isAmidahFocus || amidahFocusOptionsOpen) && (
+        <AmidahOptionsBar
+          prayer={prayer}
+          season={settings.season}
+          specialDay={settings.specialDay}
+          onChangeSeason={onChangeSeason}
+          onChangeSpecialDay={onChangeSpecialDay}
+        />
+      )}
 
-      {prayer.showJumpNav && visibleSections.length > 2 && (
+      {isAmidahFocus && (
+        <AmidahFocusView
+          sections={visibleSections}
+          activeIndex={amidahFocusIndex}
+          onChangeIndex={setAmidahFocusIndex}
+          season={settings.season}
+          specialDay={settings.specialDay}
+          hebrewFontClass={fontClass}
+          showNikud={settings.showNikud}
+          isControlsDisabled={Boolean(selectedWord || amidahSourceModal)}
+          seasonBarOpen={amidahFocusOptionsOpen}
+          seasonLabel={amidahSeasonLabel}
+          onToggleSeasonBar={() => setAmidahFocusOptionsOpen((v) => !v)}
+          onOpenSource={setAmidahSourceModal}
+          renderSegmentBlock={renderAmidahFocusSegment}
+        />
+      )}
+
+      {!isAmidahFocus && prayer.showJumpNav && visibleSections.length > 2 && (
         <nav
           aria-label="Prayer sections"
           className="no-print mb-7 w-full max-w-full flex items-center gap-1.5 overflow-x-auto pb-1"
@@ -477,8 +755,8 @@ export function PrayerReader({
         </nav>
       )}
 
-      {/* Sections */}
-      <div className="space-y-12">
+      {/* Sections (kept printable when Focus mode is active) */}
+      <div className={`space-y-12 ${isAmidahFocus ? 'hidden print:block' : ''}`}>
         {visibleSections.map((section) => {
             const visibleSegments = section.segments.filter((segment) =>
               isConditionActive(
@@ -608,92 +886,13 @@ export function PrayerReader({
                       keySuffix: string,
                       showSourceRef: boolean,
                     ) =>
-                      settings.displayMode === 'sentence' ? (
-                        <div className="space-y-2.5">
-                          {settings.showHebrew && (
-                            <p
-                              className={`hebrew-text ${fontClass} ${heSize} text-right text-ink-900 dark:text-[#F6F2EA]`}
-                              lang="he"
-                            >
-                              {partWords.map((word, idx) => (
-                                <span key={`${segment.id}-${keySuffix}-w-${idx}`}>
-                                  <button
-                                    type="button"
-                                    onClick={() => setSelectedWord(word)}
-                                    className="inline cursor-pointer appearance-none bg-transparent p-0 m-0 border-0 font-inherit focus:outline-none text-inherit"
-                                  >
-                                    {formatHebrew(word.he, settings.showNikud)}
-                                  </button>
-                                  {idx < partWords.length - 1 ? ' ' : ''}
-                                </span>
-                              ))}
-                            </p>
-                          )}
-
-                          {settings.showTranslit && partTr && (
-                            <p
-                              className={`ltr-text font-translit ${trSize} font-normal tracking-[0.01em] text-brass-600 dark:text-[#E2B869]`}
-                            >
-                              {partTr}
-                            </p>
-                          )}
-
-                          {settings.showEnglish && partEn && (
-                            <p className={`ltr-text ${enSize} text-ink-700 dark:text-white/80`}>
-                              {partEn}
-                              {showSourceRef && segment.sourceRef && (
-                                <span className="ml-2 text-xs whitespace-nowrap text-ink-500 dark:text-white/45">
-                                  ({segment.sourceRef})
-                                </span>
-                              )}
-                            </p>
-                          )}
-                        </div>
-                      ) : (
-                        <div className="space-y-3">
-                          <div className="flex flex-wrap gap-x-2.5 gap-y-3.5" dir="rtl">
-                            {partWords.map((word, idx) => (
-                              <button
-                                type="button"
-                                key={`${segment.id}-${keySuffix}-vw-${idx}`}
-                                onClick={() => setSelectedWord(word)}
-                                className="cursor-pointer flex flex-col items-center text-center rounded-xl border px-3 py-2 min-w-[4.25rem] shadow-[0_1px_2px_rgba(0,0,0,0.03)] border-parchment-200/90 dark:border-white/10 bg-white/80 dark:bg-white/[0.04]"
-                              >
-                                {settings.showHebrew && (
-                                  <span
-                                    className={`hebrew-text ${fontClass} ${vocabHeSize} text-ink-900 dark:text-[#F6F2EA]`}
-                                    lang="he"
-                                  >
-                                    {formatHebrew(word.he, settings.showNikud)}
-                                  </span>
-                                )}
-                                {settings.showTranslit && (
-                                  <span
-                                    className={`ltr-text font-translit ${vocabTrSize} font-normal tracking-[0.01em] mt-0.5 text-brass-600 dark:text-[#E2B869]`}
-                                    dir="ltr"
-                                  >
-                                    {word.tr}
-                                  </span>
-                                )}
-                                {settings.showEnglish && (
-                                  <span
-                                    className={`ltr-text ${vocabEnSize} mt-0.5 max-w-[10rem] text-ink-500 dark:text-white/65`}
-                                    dir="ltr"
-                                  >
-                                    {word.en}
-                                  </span>
-                                )}
-                              </button>
-                            ))}
-                          </div>
-
-                          {settings.showEnglish && partEn && (
-                            <p className={`ltr-text ${enSize} italic text-ink-700 dark:text-white/65`}>
-                              {partEn}
-                              {showSourceRef && segment.sourceRef ? ` (${segment.sourceRef})` : ''}
-                            </p>
-                          )}
-                        </div>
+                      renderSegmentPart(
+                        segment,
+                        partWords,
+                        partTr,
+                        partEn,
+                        keySuffix,
+                        showSourceRef,
                       );
 
                     return (
@@ -1054,25 +1253,35 @@ export function PrayerReader({
           })}
       </div>
 
-      {/* Footer Attribution */}
-      <SourcesFooter
-        sections={[
-          { label: 'Hebrew', entries: prayer.sources?.hebrew },
-          { label: 'English (Sentence)', entries: prayer.sources?.englishSentence },
-          { label: 'English (Word-by-Word)', entries: prayer.sources?.englishWordByWord },
-          {
-            label: 'Transliteration (Sentence)',
-            entries: prayer.sources?.transliterationSentence,
-          },
-          {
-            label: 'Transliteration (Word-by-Word)',
-            entries: prayer.sources?.transliterationWordByWord,
-          },
-        ]}
-        emptyMessage={prayer.sources ? 'Not yet sourced.' : 'See attribution note below.'}
-        fallbackAttribution={!prayer.sources ? prayer.attribution : undefined}
-        isCosmic={isCosmic}
-      />
+      {/* Footer Attribution (omitted in Focus Mode so scrolling ends cleanly at the Prev / Next pills) */}
+      {!isAmidahFocus && (
+        <SourcesFooter
+          sections={[
+            { label: 'Hebrew', entries: prayer.sources?.hebrew },
+            { label: 'English (Sentence)', entries: prayer.sources?.englishSentence },
+            { label: 'English (Word-by-Word)', entries: prayer.sources?.englishWordByWord },
+            {
+              label: 'Transliteration (Sentence)',
+              entries: prayer.sources?.transliterationSentence,
+            },
+            {
+              label: 'Transliteration (Word-by-Word)',
+              entries: prayer.sources?.transliterationWordByWord,
+            },
+            ...(prayer.id === 'amidah'
+              ? [
+                  {
+                    label: 'Kavana & Halakha (Kavana & Focus Modes)',
+                    entries: AMIDAH_KAVANA_FOOTER_SOURCES,
+                  },
+                ]
+              : []),
+          ]}
+          emptyMessage={prayer.sources ? 'Not yet sourced.' : 'See attribution note below.'}
+          fallbackAttribution={!prayer.sources ? prayer.attribution : undefined}
+          isCosmic={isCosmic}
+        />
+      )}
 
       {/* Word Info Popover */}
       {selectedWord && (

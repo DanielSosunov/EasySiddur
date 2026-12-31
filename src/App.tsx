@@ -11,6 +11,7 @@ import { ShareStoryModal, type ShareMilestone } from './components/ShareStoryMod
 import { ShemaCosmicBackdrop } from './components/ShemaKavana';
 import { TopBar, type AmidahViewMode, type AppView } from './components/TopBar';
 import { getPrayer } from './data/prayers';
+import type { AmidahReaderMode } from './data/amidahKavana';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import type { Flashcard, FlashcardProgressMap } from './types/flashcard';
 import type { PrayerId, ReaderSettings, SpecialDay } from './types/prayer';
@@ -144,6 +145,10 @@ export default function App() {
   const [amidahKavana, setAmidahKavana] = useLocalStorage<boolean>(
     'siddur-learner-amidah-kavana-v1',
     false,
+  );
+  const [amidahMode, setAmidahMode] = useLocalStorage<AmidahReaderMode>(
+    'siddur-learner-amidah-mode-v1',
+    amidahKavana ? 'kavana' : 'read',
   );
   const [shemaScrolledPast, setShemaScrolledPast] = useState(false);
   const [shemaAnimationsOn, setShemaAnimationsOn] = useState(true);
@@ -603,7 +608,16 @@ export default function App() {
           aleinuKavana={aleinuKavana}
           onToggleAleinuKavana={() => setAleinuKavana((prev) => !prev)}
           amidahKavana={amidahKavana}
-          onToggleAmidahKavana={() => setAmidahKavana((prev) => !prev)}
+          onToggleAmidahKavana={() => {
+            const next: AmidahReaderMode = amidahMode === 'kavana' ? 'read' : 'kavana';
+            setAmidahMode(next);
+            setAmidahKavana(next === 'kavana');
+          }}
+          amidahMode={amidahMode}
+          onChangeAmidahMode={(next) => {
+            setAmidahMode(next);
+            setAmidahKavana(next === 'kavana');
+          }}
         />
       ) : activeView === 'alef-bet' ? (
         <AlefBetPage
