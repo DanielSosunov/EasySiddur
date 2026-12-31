@@ -466,7 +466,7 @@ const WEEKDAY_MIDDLE_THIRTEEN: PrayerSection[] = [
         when: 'aseret-yemei',
         badge: 'Ten Days of Repentance',
         tr: 'Ba-RUCH a-TAH A-do-NAI, ha-ME-lech ha-mish-PAT.',
-        en: 'Blessed are You, Lord, the King, the Judge.',
+        en: 'Blessed are You, Lord, the King of Judgment.',
         words: [
           { he: 'בָּרוּךְ', tr: 'ba-RUCH', en: 'Blessed are' },
           { he: 'אַתָּה', tr: 'a-TAH', en: 'You' },
@@ -798,7 +798,7 @@ export const AMIDAH_WEEKDAY_EDOT_HAMIZRACH: Prayer = {
         license: 'CC0 1.0 Universal (Public Domain Dedication)',
         licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/',
         notes:
-          'Primary Hebrew source for the weekday Amidah. Sacred Name forms (יְהֹוָה and Kabbalistic vowel variants) normalized to ה׳ (pronounced Ado-NAI); cantillation marks (te’amim), meteg, and sof pasuq omitted.',
+          'Primary Hebrew source for the weekday Amidah, including the closing Yehi Ratzon after Oseh Shalom. Sacred Name forms (יְהֹוָה and Kabbalistic vowel variants) normalized to ה׳ (pronounced Ado-NAI); cantillation marks (te’amim), meteg, and sof pasuq omitted.',
       },
       {
         title: 'Sefaria — Siddur Edot HaMizrach, Weekday Arvit, Amidah',
@@ -818,7 +818,7 @@ export const AMIDAH_WEEKDAY_EDOT_HAMIZRACH: Prayer = {
         license: 'CC0 1.0 Universal (Public Domain Dedication)',
         licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/',
         notes:
-          'Primary segment-level English copyedited from Sefaria Community Translation (CC0): decoded HTML entities, expanded “&” to “and”, normalized “L·rd / G·d / G-d” and spelling/punctuation, removed non-Edot HaMizrach phrase “on their elders” in Tzaddikim, and restored phrases skipped by the volunteer translator in Gevurot (“and who resembles You”) and Tzaddikim (“And forever we shall not be ashamed, for in You we have trusted”).',
+          'Primary segment-level English copyedited from Sefaria Community Translation (CC0), including the closing Yehi Ratzon after Oseh Shalom: decoded HTML entities, expanded “&” to “and”, normalized “L·rd / G·d / G-d” and spelling/punctuation, changed “the King, the Judge” to “the King of Judgment” in Din (Ten Days of Repentance) to match the literal word glosses, removed non-Edot HaMizrach phrase “on their elders” in Tzaddikim, and restored phrases skipped by the volunteer translator in Gevurot (“and who resembles You”) and Tzaddikim (“And forever we shall not be ashamed, for in You we have trusted”).',
       },
       {
         title: 'Sefaria — Siddur Edot HaMizrach, Weekday Mincha, Amida',
