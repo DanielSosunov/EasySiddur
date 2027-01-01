@@ -14,8 +14,10 @@ import {
   GemaraStoryStage,
   STORY_PAGES,
   type GemaraStoryStageHandle,
+  type PageTimingSpec,
   type StoryAudioEvent,
 } from './GemaraStoryStage';
+import { GemaraThreeKeysStage, THREE_KEYS_PAGES } from './GemaraThreeKeysStage';
 import { SourcesFooter } from './SourcesFooter';
 
 export interface GemaraLessonPageHandle {
@@ -29,6 +31,7 @@ interface GemaraLessonPageProps {
   showHebrew: boolean;
   soundOn: boolean;
   onPageDoneChange: (done: boolean) => void;
+  onBackToLibrary?: () => void;
 }
 
 interface PendingSound {
@@ -370,9 +373,29 @@ function getSharedAudioPlayer() {
   return sharedAudioPlayer;
 }
 
+const STAGE_MAP: Record<
+  string,
+  {
+    pages: readonly PageTimingSpec[];
+    Component: typeof GemaraStoryStage;
+  }
+> = {
+  'why-rain-is-power': {
+    pages: THREE_KEYS_PAGES,
+    Component: GemaraThreeKeysStage,
+  },
+  'careful-what-you-wish-for': {
+    pages: STORY_PAGES,
+    Component: GemaraStoryStage,
+  },
+};
+
 export const GemaraLessonPage = forwardRef<GemaraLessonPageHandle, GemaraLessonPageProps>(
-  function GemaraLessonPage({ lesson, darkMode, showHebrew, soundOn, onPageDoneChange }, ref) {
-  const totalPages = STORY_PAGES.length;
+  function GemaraLessonPage({ lesson, darkMode, showHebrew, soundOn, onPageDoneChange, onBackToLibrary }, ref) {
+  const stageEntry = STAGE_MAP[lesson.id] ?? STAGE_MAP['careful-what-you-wish-for'];
+  const pages = stageEntry.pages;
+  const StageComponent = stageEntry.Component;
+  const totalPages = pages.length;
   const [savedPages, setSavedPages] = useLocalStorage<Record<string, number>>(
     'siddur-learner-gemara-progress-v1',
     {},
@@ -392,6 +415,10 @@ export const GemaraLessonPage = forwardRef<GemaraLessonPageHandle, GemaraLessonP
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   soundOnRef.current = soundOn;
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [lesson.id]);
 
   useEffect(() => {
     onPageDoneChange(pageDone);
@@ -525,7 +552,7 @@ export const GemaraLessonPage = forwardRef<GemaraLessonPageHandle, GemaraLessonP
     }
   };
 
-  const activeSpec = STORY_PAGES[pageIndex] ?? STORY_PAGES[0];
+  const activeSpec = pages[pageIndex] ?? pages[0];
   const activeDataPage = lesson.pages.find((p) => p.id === activeSpec.dataPageId) ?? lesson.pages[0];
   const showNotesDrawer = activeSpec.id !== 'hook' && activeSpec.id !== 'summary';
   const activeFootnote =
@@ -534,7 +561,9 @@ export const GemaraLessonPage = forwardRef<GemaraLessonPageHandle, GemaraLessonP
       : undefined;
   const activeVerses: { ref: string; edition?: string; text: string }[] = [];
   if (showNotesDrawer && activeDataPage) {
-    if ('verse' in activeDataPage && activeDataPage.verse) {
+    if (activeDataPage.verses?.length) {
+      activeVerses.push(...activeDataPage.verses);
+    } else if ('verse' in activeDataPage && activeDataPage.verse) {
       activeVerses.push(activeDataPage.verse);
     }
     if ('asked' in activeDataPage && activeDataPage.asked) {
@@ -563,7 +592,8 @@ export const GemaraLessonPage = forwardRef<GemaraLessonPageHandle, GemaraLessonP
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
       >
-        <GemaraStoryStage
+        <StageComponent
+          key={lesson.id}
           ref={stageRef}
           pageIndex={pageIndex}
           darkMode={darkMode}
@@ -674,13 +704,24 @@ export const GemaraLessonPage = forwardRef<GemaraLessonPageHandle, GemaraLessonP
               : 'Playing page step by step…'}
           </span>
         )}
-        <button
-          type="button"
-          onClick={() => setShowSources((prev) => !prev)}
-          className="underline underline-offset-4 hover:text-brass-600 dark:hover:text-[#E2B869]"
-        >
-          {showSources ? 'Hide sources' : 'Sources'}
-        </button>
+        <div className="flex items-center gap-3 shrink-0">
+          {onBackToLibrary && (
+            <button
+              type="button"
+              onClick={onBackToLibrary}
+              className="underline underline-offset-4 hover:text-brass-600 dark:hover:text-[#E2B869]"
+            >
+              All lessons
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowSources((prev) => !prev)}
+            className="underline underline-offset-4 hover:text-brass-600 dark:hover:text-[#E2B869]"
+          >
+            {showSources ? 'Hide sources' : 'Sources'}
+          </button>
+        </div>
       </div>
       {showSources && (
         <SourcesFooter
@@ -716,7 +757,7 @@ export const GemaraLessonPage = forwardRef<GemaraLessonPageHandle, GemaraLessonP
               </button>
             </div>
             <div className="space-y-1">
-              {STORY_PAGES.map((p, idx) => {
+              {pages.map((p, idx) => {
                 const active = idx === pageIndex;
                 return (
                   <button

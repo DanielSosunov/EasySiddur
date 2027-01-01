@@ -22,13 +22,14 @@ export interface GemaraTopBarControls {
 interface TopBarProps {
   settings: ReaderSettings;
   activeView: AppView;
-  activeGemaraSlug?: string;
+  activeGemaraSlug?: string | null;
   activeGemaraTitle?: string;
   gemaraControls?: GemaraTopBarControls;
   amidahViewMode?: AmidahViewMode;
   isShemaCosmic?: boolean;
   onChangeAmidahViewMode?: (mode: AmidahViewMode) => void;
   onChangeView: (view: AppView) => void;
+  onOpenGemaraLibrary?: () => void;
   onSelectGemaraLesson?: (slug: string) => void;
   onSelectPrayer: (prayer: PrayerId) => void;
   onSelectNusach: (nusach: NusachId) => void;
@@ -47,6 +48,7 @@ export function TopBar({
   isShemaCosmic = false,
   onChangeAmidahViewMode,
   onChangeView,
+  onOpenGemaraLibrary,
   onSelectGemaraLesson,
   onSelectPrayer,
   onSelectNusach,
@@ -185,12 +187,30 @@ export function TopBar({
             </div>
           ) : isGemara ? (
             <div className="min-w-0 px-1 py-0.5">
-              <div className="text-[11px] uppercase tracking-wider font-medium leading-none text-brass-600 dark:text-[#E2B869]">
-                Lessons in Gemara
-              </div>
-              <div className="text-sm font-semibold text-ink-900 dark:text-[#F1ECE2] truncate mt-0.5">
-                {activeGemaraTitle ?? 'Lessons in Gemara'}
-              </div>
+              {activeGemaraSlug ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onOpenGemaraLibrary?.()}
+                    className="block text-[11px] uppercase tracking-wider font-medium leading-none text-brass-600 dark:text-[#E2B869] hover:underline underline-offset-2"
+                    title="Back to all Gemara lessons"
+                  >
+                    &larr; Lessons in Gemara
+                  </button>
+                  <div className="text-sm font-semibold text-ink-900 dark:text-[#F1ECE2] truncate mt-0.5">
+                    {activeGemaraTitle ?? 'Lessons in Gemara'}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="text-[11px] uppercase tracking-wider font-medium leading-none text-brass-600 dark:text-[#E2B869]">
+                    Easy Siddur
+                  </div>
+                  <div className="text-sm font-semibold text-ink-900 dark:text-[#F1ECE2] truncate mt-0.5">
+                    Lessons in Gemara
+                  </div>
+                </>
+              )}
             </div>
           ) : (
             <div className="relative min-w-0">
@@ -519,33 +539,64 @@ export function TopBar({
                   <span>Learn the Hebrew Alphabet</span>
                 </button>
 
-                {/* Lessons in Gemara collapsible dropdown */}
+                {/* Lessons in Gemara — clickable hub page + separate dropdown chevron */}
                 <div>
-                  <button
-                    type="button"
-                    onClick={() => setGemaraOpen((prev) => !prev)}
-                    aria-expanded={gemaraOpen}
-                    className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors ${
-                      activeView === 'gemara' && !gemaraOpen
+                  <div
+                    className={`w-full flex items-center rounded-xl transition-colors ${
+                      activeView === 'gemara' && !activeGemaraSlug
                         ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-white'
-                        : 'text-ink-800 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
+                        : 'text-ink-900 dark:text-[#F1ECE2] hover:bg-parchment-100 dark:hover:bg-white/10'
                     }`}
                   >
-                    <ScrollText className="h-4 w-4 shrink-0" />
-                    <span className="flex-1 truncate">Lessons in Gemara</span>
-                    <ChevronDown
-                      className={`h-4 w-4 shrink-0 opacity-70 transition-transform duration-200 ${
-                        gemaraOpen ? 'rotate-180' : ''
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onOpenGemaraLibrary?.();
+                        setSidebarOpen(false);
+                      }}
+                      className="flex-1 min-w-0 flex items-center gap-3 px-3 py-2.5 text-left text-sm font-medium"
+                    >
+                      <ScrollText className="h-4 w-4 shrink-0" />
+                      <span className="truncate">Lessons in Gemara</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGemaraOpen((prev) => !prev)}
+                      aria-expanded={gemaraOpen}
+                      aria-label={gemaraOpen ? 'Collapse Gemara lessons list' : 'Expand Gemara lessons list'}
+                      className={`p-2.5 shrink-0 rounded-r-xl border-l opacity-80 hover:opacity-100 ${
+                        activeView === 'gemara' && !activeGemaraSlug
+                          ? 'border-white/20'
+                          : 'border-parchment-200 dark:border-white/10'
                       }`}
-                    />
-                  </button>
+                    >
+                      <ChevronDown
+                        className={`h-4 w-4 transition-transform duration-200 ${
+                          gemaraOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                  </div>
                   {gemaraOpen && (
                     <div className="mt-1 ml-4 pl-3 border-l border-parchment-200 dark:border-white/15 space-y-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onOpenGemaraLibrary?.();
+                          setSidebarOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold transition-colors ${
+                          activeView === 'gemara' && !activeGemaraSlug
+                            ? 'text-brass-600 dark:text-[#E2B869] bg-brass-500/10 dark:bg-[#E2B869]/10'
+                            : 'text-brass-600 dark:text-[#E2B869] hover:bg-parchment-100 dark:hover:bg-white/10'
+                        }`}
+                      >
+                        <span>All lessons ({GEMARA_LESSONS.length})</span>
+                        <span aria-hidden="true">&rarr;</span>
+                      </button>
                       {GEMARA_LESSONS.map((lesson) => {
                         const isLessonActive =
-                          activeView === 'gemara' &&
-                          (activeGemaraSlug === lesson.slug ||
-                            (!activeGemaraSlug && lesson.slug === GEMARA_LESSONS[0].slug));
+                          activeView === 'gemara' && activeGemaraSlug === lesson.slug;
                         return (
                           <button
                             key={lesson.slug}
@@ -554,13 +605,20 @@ export function TopBar({
                               onSelectGemaraLesson?.(lesson.slug);
                               setSidebarOpen(false);
                             }}
-                            className={`w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium transition-colors ${
+                            className={`w-full flex flex-col items-start gap-0.5 rounded-lg px-2.5 py-2 text-left transition-colors ${
                               isLessonActive
                                 ? 'bg-ink-900 text-parchment-50 dark:bg-brass-500 dark:text-white'
                                 : 'text-ink-700 dark:text-white/80 hover:bg-parchment-100 dark:hover:bg-white/10'
                             }`}
                           >
-                            <span className="truncate">{lesson.title}</span>
+                            <span className="text-[13px] font-medium leading-snug">{lesson.title}</span>
+                            <span
+                              className={`text-[10px] font-semibold uppercase tracking-wider leading-none ${
+                                isLessonActive ? 'text-white/75' : 'text-brass-600/85 dark:text-[#E2B869]/80'
+                              }`}
+                            >
+                              {lesson.tractateRef}
+                            </span>
                           </button>
                         );
                       })}

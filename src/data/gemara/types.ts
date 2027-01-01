@@ -66,6 +66,7 @@ export interface GemaraPageBase {
   title: string;
   refBadge: string;
   hebrewSource?: string;
+  verses?: GemaraVerseQuote[];
   footnote?: GemaraFootnote;
 }
 
@@ -138,8 +139,11 @@ export interface GemaraLesson {
   title: string;
   shortTitle: string;
   subtitle: string;
+  tractate: string;
   tractateRef: string;
+  category?: string;
   estimatedMinutes: number;
+  pageCount?: number;
   pages: GemaraPage[];
   sources: SourceSection[];
   sourceDisclaimer: string;

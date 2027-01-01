@@ -6,8 +6,11 @@ export const CAREFUL_WHAT_YOU_WISH_FOR_LESSON: GemaraLesson = {
   title: 'Careful what you wish for',
   shortTitle: 'Careful what you wish for',
   subtitle: 'Three risky biblical requests, a tragedy of pride, and how God upgrades imperfect prayers.',
+  tractate: 'Taanit',
   tractateRef: 'Taanit 4a:4–13',
+  category: 'Seder Moed',
   estimatedMinutes: 3,
+  pageCount: 16,
   pages: [
     {
       id: 'cover',

@@ -778,7 +778,7 @@ export const GemaraStoryStage = forwardRef<GemaraStoryStageHandle, GemaraStorySt
     return (
       <svg
         ref={svgRef}
-        id="gemara-story-svg"
+        id="gemara-svg-careful-what-you-wish-for"
         viewBox="0 0 720 1000"
         className={`block w-full h-auto select-none ig-stage ${darkMode ? 'ig-dark' : 'ig-light'}`}
         role="img"

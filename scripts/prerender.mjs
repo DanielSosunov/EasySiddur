@@ -18,6 +18,8 @@ const ROUTES = [
   '/game/amidah',
   '/game/amidah-order',
   '/alef-bet',
+  '/gemara',
+  '/gemara/why-rain-is-power',
   '/gemara/careful-what-you-wish-for',
   '/kabbalah/shema',
   '/kabbalah/ashrei',
