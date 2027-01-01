@@ -1162,3 +1162,90 @@
   animation: none !important;
   opacity: 0 !important;
 }
+
+/* ==================== Lessons in Gemara: Animated SVG Storybook Stage ==================== */
+.ig-stage {
+  --ig-ink: #1d222b;
+  --ig-dim: rgba(29, 34, 43, 0.72);
+  --ig-gold: #8f6722;
+  --ig-gold-soft: rgba(166, 124, 50, 0.11);
+  --ig-emerald: #356f4f;
+  --ig-emerald-soft: rgba(53, 111, 79, 0.08);
+  --ig-emerald-stroke: rgba(53, 111, 79, 0.34);
+  --ig-crimson: #9a4336;
+  --ig-crimson-soft: rgba(154, 67, 54, 0.07);
+  --ig-crimson-soft-strong: rgba(154, 67, 54, 0.12);
+  --ig-crimson-stroke: rgba(154, 67, 54, 0.36);
+  --ig-sapphire: #3d6d8a;
+  --ig-sapphire-soft: rgba(61, 109, 138, 0.09);
+  --ig-sapphire-stroke: rgba(61, 109, 138, 0.32);
+  --ig-amethyst: #6c6358;
+  --ig-note-bg: rgba(166, 124, 50, 0.06);
+  --ig-note-stroke: rgba(166, 124, 50, 0.25);
+  --ig-card: #ffffff;
+  --ig-card-alt: #f4efe4;
+  --ig-border: rgba(29, 34, 43, 0.10);
+  --ig-prog-track: rgba(29, 34, 43, 0.09);
+  --ig-veil: rgba(235, 227, 212, 0.96);
+}
+
+.ig-stage.ig-dark {
+  --ig-ink: #f2ede3;
+  --ig-dim: rgba(242, 237, 227, 0.72);
+  --ig-gold: #e2b869;
+  --ig-gold-soft: rgba(226, 184, 105, 0.12);
+  --ig-emerald: #89bc9e;
+  --ig-emerald-soft: rgba(137, 188, 158, 0.10);
+  --ig-emerald-stroke: rgba(137, 188, 158, 0.36);
+  --ig-crimson: #d68f82;
+  --ig-crimson-soft: rgba(214, 143, 130, 0.09);
+  --ig-crimson-soft-strong: rgba(214, 143, 130, 0.15);
+  --ig-crimson-stroke: rgba(214, 143, 130, 0.38);
+  --ig-sapphire: #8fb8d0;
+  --ig-sapphire-soft: rgba(143, 184, 208, 0.10);
+  --ig-sapphire-stroke: rgba(143, 184, 208, 0.34);
+  --ig-amethyst: #b8aa96;
+  --ig-note-bg: rgba(226, 184, 105, 0.07);
+  --ig-note-stroke: rgba(226, 184, 105, 0.28);
+  --ig-card: #1e1c18;
+  --ig-card-alt: #25221d;
+  --ig-border: rgba(242, 237, 227, 0.10);
+  --ig-prog-track: rgba(242, 237, 227, 0.10);
+  --ig-veil: rgba(34, 31, 26, 0.96);
+}
+
+.ig-serif { font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif; letter-spacing: -0.015em; }
+.ig-sans { font-family: 'Atkinson Hyperlegible', 'IBM Plex Sans', system-ui, sans-serif; }
+.ig-ink { fill: var(--ig-ink); }
+.ig-dim { fill: var(--ig-dim); }
+.ig-gold { fill: var(--ig-gold); }
+.ig-gold-soft { fill: var(--ig-gold-soft); }
+.ig-gold-stroke { stroke: var(--ig-gold); }
+.ig-emerald { fill: var(--ig-emerald); }
+.ig-emerald-soft { fill: var(--ig-emerald-soft); }
+.ig-emerald-stroke { stroke: var(--ig-emerald-stroke); }
+.ig-emerald-box { fill: var(--ig-emerald-soft); stroke: var(--ig-emerald-stroke); stroke-width: 1.8; }
+.ig-crimson { fill: var(--ig-crimson); }
+.ig-crimson-soft { fill: var(--ig-crimson-soft); }
+.ig-crimson-stroke { stroke: var(--ig-crimson-stroke); }
+.ig-crimson-box { fill: var(--ig-crimson-soft); stroke: var(--ig-crimson-stroke); stroke-width: 1.8; }
+.ig-crimson-box-strong { fill: var(--ig-crimson-soft-strong); stroke: var(--ig-crimson-stroke); stroke-width: 2.2; }
+.ig-sapphire { fill: var(--ig-sapphire); }
+.ig-sapphire-stroke { stroke: var(--ig-sapphire-stroke); }
+.ig-sapphire-box { fill: var(--ig-sapphire-soft); stroke: var(--ig-sapphire-stroke); stroke-width: 1.4; }
+.ig-amethyst { fill: var(--ig-amethyst); }
+.ig-note-card { fill: var(--ig-note-bg); stroke: var(--ig-note-stroke); stroke-width: 1.6; }
+.ig-card { fill: var(--ig-card); stroke: var(--ig-border); stroke-width: 1.5; }
+.ig-card-quiet { fill: var(--ig-card); stroke: var(--ig-border); stroke-width: 1; }
+.ig-card-alt { fill: var(--ig-card-alt); stroke: var(--ig-border); stroke-width: 1.2; }
+.ig-prog-track { fill: var(--ig-prog-track); }
+.ig-veil { fill: var(--ig-veil); }
+
+@keyframes igNextPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(230, 190, 106, 0.35); }
+  50% { box-shadow: 0 0 0 6px rgba(230, 190, 106, 0.08); }
+}
+
+.ig-next-ready {
+  animation: igNextPulse 1.6s ease-in-out infinite;
+}

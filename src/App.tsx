@@ -4,6 +4,7 @@ import { AlefBetPage } from './components/AlefBetPage';
 import { AmidahGame } from './components/AmidahGame';
 import { ExportDataPage } from './components/ExportDataPage';
 import { FlashcardSession } from './components/FlashcardSession';
+import { GemaraLessonPage, type GemaraLessonPageHandle } from './components/GemaraLessonPage';
 import Hitbodedut from './components/Hitbodedut';
 import { MyStatsPage } from './components/MyStatsPage';
 import { PrayerReader } from './components/PrayerReader';
@@ -11,6 +12,7 @@ import { SettingsPage } from './components/SettingsPage';
 import { ShareStoryModal, type ShareMilestone } from './components/ShareStoryModal';
 import { ShemaCosmicBackdrop } from './components/ShemaKavana';
 import { TopBar, type AmidahViewMode, type AppView } from './components/TopBar';
+import { GEMARA_LESSONS, getGemaraLesson } from './data/gemara/lessons';
 import { getFirstAvailablePrayer, getPrayer, hasAshkenaziTranslit, isPrayerAvailable } from './data/prayers';
 import type { AmidahReaderMode } from './data/amidahKavana';
 import { useLocalStorage } from './hooks/useLocalStorage';
@@ -38,6 +40,7 @@ const PRODUCTION_ORIGIN = 'https://www.easysiddur.com';
 interface ParsedLocation {
   view: AppView;
   amidahViewMode?: AmidahViewMode;
+  gemaraSlug?: string;
   prayer?: PrayerId;
   section?: string;
   isShareRef: boolean;
@@ -61,6 +64,13 @@ function parseLocation(pathname: string, search = '', hash = ''): ParsedLocation
     clean === '/learn/alef-bet'
   ) {
     return { view: 'alef-bet', isShareRef };
+  }
+  if (clean === '/gemara' || clean === '/lessons/gemara') {
+    return { view: 'gemara', gemaraSlug: GEMARA_LESSONS[0].slug, isShareRef };
+  }
+  const gemaraMatch = clean.match(/^\/gemara\/([^/]+)$/);
+  if (gemaraMatch) {
+    return { view: 'gemara', gemaraSlug: getGemaraLesson(gemaraMatch[1]).slug, isShareRef };
   }
   if (clean === '/kabbalah/shema') {
     return { view: 'pray', prayer: 'shema', isShareRef, shemaKavana: true };
@@ -108,8 +118,14 @@ function parseLocation(pathname: string, search = '', hash = ''): ParsedLocation
   return { view: 'pray', prayer: 'shema', isShareRef, hashSection };
 }
 
-function buildPath(view: AppView, prayer: PrayerId, amidahViewMode: AmidahViewMode): string {
+function buildPath(
+  view: AppView,
+  prayer: PrayerId,
+  amidahViewMode: AmidahViewMode,
+  gemaraSlug: string,
+): string {
   if (view === 'alef-bet') return '/alef-bet';
+  if (view === 'gemara') return `/gemara/${gemaraSlug}`;
   if (view === 'hitbodedut') return '/kabbalah/hitbodedut';
   if (view === 'game-amidah') {
     return amidahViewMode === 'order' ? '/game/amidah-order' : '/game/amidah';
@@ -162,6 +178,19 @@ export default function App() {
   const [amidahViewMode, setAmidahViewMode] = useState<AmidahViewMode>(
     () => initialRoute.amidahViewMode ?? 'map',
   );
+  const [gemaraLessonSlug, setGemaraLessonSlug] = useState<string>(
+    () => initialRoute.gemaraSlug ?? GEMARA_LESSONS[0].slug,
+  );
+  const [gemaraShowHebrew, setGemaraShowHebrew] = useLocalStorage<boolean>(
+    'siddur-learner-gemara-hebrew-v1',
+    false,
+  );
+  const [gemaraSoundOn, setGemaraSoundOn] = useLocalStorage<boolean>(
+    'siddur-learner-gemara-sound-v1',
+    true,
+  );
+  const [gemaraPageDone, setGemaraPageDone] = useState(false);
+  const gemaraLessonRef = useRef<GemaraLessonPageHandle | null>(null);
   const [studySectionId, setStudySectionId] = useState<string | undefined>(
     () => initialRoute.section,
   );
@@ -193,6 +222,11 @@ export default function App() {
   const amidahPrayer = useMemo(
     () => getPrayer(settings.nusach, 'amidah'),
     [settings.nusach],
+  );
+
+  const activeGemaraLesson = useMemo(
+    () => getGemaraLesson(gemaraLessonSlug),
+    [gemaraLessonSlug],
   );
 
   const streakSummary = useMemo(
@@ -237,7 +271,7 @@ export default function App() {
       }
     }
 
-    const targetPath = buildPath(activeView, settings.prayer, amidahViewMode);
+    const targetPath = buildPath(activeView, settings.prayer, amidahViewMode, gemaraLessonSlug);
     const params = new URLSearchParams(window.location.search);
     if (activeView === 'study' && studySectionId) {
       params.set('section', studySectionId);
@@ -269,7 +303,9 @@ export default function App() {
     const title =
       activeView === 'alef-bet'
         ? 'Learn the Hebrew Alphabet — Easy Siddur'
-        : activeView === 'hitbodedut'
+        : activeView === 'gemara'
+          ? `${activeGemaraLesson.title} — Lessons in Gemara — Easy Siddur`
+          : activeView === 'hitbodedut'
           ? 'Hitbodedut: Personal Prayer (Kabbalah) — Easy Siddur'
           : activeView === 'game-amidah'
             ? amidahViewMode === 'order'
@@ -289,7 +325,9 @@ export default function App() {
     const desc =
       activeView === 'alef-bet'
         ? 'Interactive guide to the 22 Hebrew letters, final forms, hard vs. soft letters, and nikkudot vowels (Edot HaMizrach).'
-        : activeView === 'hitbodedut'
+        : activeView === 'gemara'
+          ? activeGemaraLesson.subtitle
+          : activeView === 'hitbodedut'
           ? 'Guided Hitbodedut (personal prayer in your own words) with a quiet timer, prompts, and Shema Koleinu tips.'
           : activeView === 'game-amidah'
             ? amidahViewMode === 'order'
@@ -363,6 +401,9 @@ export default function App() {
   }, [
     activeView,
     amidahViewMode,
+    gemaraLessonSlug,
+    activeGemaraLesson.title,
+    activeGemaraLesson.subtitle,
     settings.prayer,
     studySectionId,
     scrollTargetSection,
@@ -383,6 +424,9 @@ export default function App() {
       setActiveView(parsed.view);
       if (parsed.view === 'game-amidah') {
         setAmidahViewMode(parsed.amidahViewMode ?? 'map');
+      }
+      if (parsed.view === 'gemara' && parsed.gemaraSlug) {
+        setGemaraLessonSlug(parsed.gemaraSlug);
       }
       setStudySectionId(parsed.section);
       setScrollTargetSection(parsed.hashSection ?? null);
@@ -624,6 +668,21 @@ export default function App() {
         <TopBar
           settings={settings}
           activeView={activeView}
+          activeGemaraSlug={gemaraLessonSlug}
+          activeGemaraTitle={activeGemaraLesson.title}
+          gemaraControls={
+            activeView === 'gemara'
+              ? {
+                  pageDone: gemaraPageDone,
+                  showHebrew: gemaraShowHebrew,
+                  soundOn: gemaraSoundOn,
+                  onSkip: () => gemaraLessonRef.current?.skip(),
+                  onReplay: () => gemaraLessonRef.current?.replay(),
+                  onToggleHebrew: () => setGemaraShowHebrew((prev) => !prev),
+                  onToggleSound: () => setGemaraSoundOn((prev) => !prev),
+                }
+              : undefined
+          }
           amidahViewMode={amidahViewMode}
           isShemaCosmic={isShemaCosmic}
           onChangeAmidahViewMode={setAmidahViewMode}
@@ -631,6 +690,11 @@ export default function App() {
             if (nextView !== 'pray') setScrollTargetSection(null);
             if (nextView === 'game-amidah') setAmidahViewMode('map');
             setActiveView(nextView);
+          }}
+          onSelectGemaraLesson={(slug) => {
+            setScrollTargetSection(null);
+            setGemaraLessonSlug(slug);
+            setActiveView('gemara');
           }}
           onSelectPrayer={(prayer) => {
             setStudySectionId(undefined);
@@ -711,6 +775,15 @@ export default function App() {
         <AlefBetPage
           settings={settings}
           onGoToPray={() => setActiveView('pray')}
+        />
+      ) : activeView === 'gemara' ? (
+        <GemaraLessonPage
+          ref={gemaraLessonRef}
+          lesson={activeGemaraLesson}
+          darkMode={settings.darkMode}
+          showHebrew={gemaraShowHebrew}
+          soundOn={gemaraSoundOn}
+          onPageDoneChange={setGemaraPageDone}
         />
       ) : activeView === 'hitbodedut' ? (
         <Hitbodedut
